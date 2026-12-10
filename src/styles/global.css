@@ -573,6 +573,7 @@ time.p-entry__date { color: var(--color-gray-text); font-size: 12px; }
 }
 .p-reserve > .p-reserve__heading:first-child { margin-top: 0; }
 .p-reserve__help { margin-top: 6px; color: #666; font-size: 13px; line-height: 1.8; }
+.p-reserve__notice { margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--color-red); background: #fff6f6; color: var(--color-red); font-size: 14px; font-weight: 600; line-height: 1.7; }
 .p-reserve > div > .p-reserve__help { margin-top: 12px; }
 .p-contact-form select, .p-contact-form input[type=date] {
   width: 100%; max-width: 360px; padding: 8px 12px; border: 1px solid transparent; border-radius: 0; background: #eee;
