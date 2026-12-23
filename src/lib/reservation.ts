@@ -40,6 +40,17 @@ export const PRAYERS: { name: string; extras: Extra[] }[] = [
   { name: '事業安全', extras: [] },
 ];
 
+/**
+ * 紙の申込書の入力画面（/admin/paper/）だけで選べるご祈願。Airtable の「御祈祷内容」の選択肢に合わせて、上の PRAYERS のあとに並べる。
+ * ホームページの予約フォームには出さない。
+ */
+export const PAPER_ONLY_PRAYERS: { name: string; extras: Extra[] }[] = [
+  '年頭祈願', '焚き上げ祭', '人形供養祭', '旅行安全', '厄事祓', '解除祓', '方位除', 'ぬい特別参拝',
+].map((name) => ({ name, extras: [] }));
+
+/** 紙の申込書の入力画面で選べるご祈願（最後に「その他」が付く） */
+export const PAPER_PRAYERS = [...PRAYERS, ...PAPER_ONLY_PRAYERS];
+
 /** 「その他」を選んだときの値 */
 export const PRAYER_OTHER = 'その他';
 
