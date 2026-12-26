@@ -955,9 +955,9 @@ body.is-intro .p-hero__arrow { opacity: 0; }
 .p-reserve__family .p-reserve__add { margin-top: 8px; }
 
 /* ───────── 新年（1月1日〜15日。html.is-newyear のときだけ） ───────── */
-:root { --newyear-mizuhiki: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20200%2028%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012H84M116%2012H198%22%20stroke%3D%22%23c8102e%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M2%2017H84M116%2017H198%22%20stroke%3D%22%23c9a045%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%2294%22%20cy%3D%2214.5%22%20r%3D%229%22%20stroke%3D%22%23c8102e%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%22106%22%20cy%3D%2214.5%22%20r%3D%229%22%20stroke%3D%22%23c9a045%22%20stroke-width%3D%222%22/%3E%3C/g%3E%3C/svg%3E"); --newyear-red: #b5121b; --newyear-gold: #c9a045; }
-/* 見出しの下に、紅白（紅と金）の水引の飾り */
-html.is-newyear .p-headline::after { content: ''; display: block; width: 160px; height: 22px; margin: 12px auto 0; background: var(--newyear-mizuhiki) center / contain no-repeat; }
+:root { --newyear-mizuhiki: url(/newyear/mizuhiki.svg); --newyear-red: #b5121b; --newyear-gold: #c9a045; }
+/* 見出しの下に、紅白の水引（あわじ結び）の飾り（public/newyear/mizuhiki.svg） */
+html.is-newyear .p-headline::after { content: ''; display: block; width: 150px; height: 50px; margin: 10px auto 0; background: var(--newyear-mizuhiki) center / contain no-repeat; }
 html.is-newyear .l-header { border-bottom: 2px solid var(--newyear-gold); }
 html.is-newyear .p-logoset { border-color: rgba(233, 200, 106, .75); }
 
@@ -965,7 +965,7 @@ html.is-newyear .p-logoset { border-color: rgba(233, 200, 106, .75); }
 .p-newyear { display: none; }
 html.is-newyear .p-newyear { display: block; padding: 50px 0 20px; background: #fff; }
 .p-newyear__title { margin: 0; font-family: 'Yuji Syuku', var(--font-mincho); font-size: 32px; font-weight: 400; color: var(--newyear-red); text-align: center; letter-spacing: .15em; }
-.p-newyear__title::after { content: ''; display: block; width: 200px; height: 28px; margin: 10px auto 0; background: var(--newyear-mizuhiki) center / contain no-repeat; }
+.p-newyear__title::after { content: ''; display: block; width: 240px; height: 80px; margin: 6px auto 0; background: var(--newyear-mizuhiki) center / contain no-repeat; }
 .p-newyear__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 28px 0 0; padding: 0; list-style: none; }
 .p-newyear__item { display: flex; flex-direction: column; background: #fffaf0; border: 1px solid #e6d3a3; }
 .p-newyear__item > a:first-child { display: block; flex: 1; padding: 16px 16px 14px; color: inherit; text-decoration: none; }
@@ -987,9 +987,10 @@ html.is-newyear .p-newyear { display: block; padding: 50px 0 20px; background: #
 
 /* トップの演出：ロゴのあとに「謹賀新年」 */
 .p-intro__greet { position: absolute; inset: 0; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: min(4vh, 32px); opacity: 0; pointer-events: none; }
+.p-intro__greet { transition: opacity .7s ease; }
 .p-intro.is-greet .p-intro__greet { opacity: 1; }
-.p-intro__logo { transition: opacity .5s ease; }
-.p-intro.is-greet .p-intro__logo { opacity: 0; }
+/* 「謹賀新年」を見せたあと、消してからロゴを描く */
+.p-intro.is-greet-out .p-intro__greet { opacity: 0; }
 .p-intro__kinga { margin: 0; writing-mode: vertical-rl; font-family: 'Yuji Syuku', var(--font-mincho); font-size: min(11vh, 96px); line-height: 1.05; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 16px rgba(110, 40, 50, .4); }
 .p-intro__kinga span {
   display: inline-block; opacity: 0;
@@ -1005,3 +1006,5 @@ html.is-newyear .p-newyear { display: block; padding: 50px 0 20px; background: #
 .p-intro.is-greet .p-intro__year { animation: p-intro-year .8s ease 2.05s forwards; }
 @keyframes p-intro-year { to { opacity: 1; transform: none; } }
 @media (max-width: 767px) { .p-intro__kinga { font-size: min(9vh, 64px); } .p-intro__year { font-size: min(4vh, 28px); } }
+/* 新年は演出が長いので、スクリプトが動かないときに消す時刻も遅らせる */
+html.is-newyear .p-intro { animation-delay: 14s; }

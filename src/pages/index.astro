@@ -142,9 +142,13 @@ const NEWYEAR_EVENTS = ['event-0101', 'event-0103', 'kuroboshi', 'event-0115']
       const eto = '甲乙丙丁戊己庚辛壬癸'[(y - 4) % 10] + '子丑寅卯辰巳午未申酉戌亥'[(y - 4) % 12];
       document.getElementById('js-ny-year')!.textContent = `令和${kanji(y - 2018)}年　${eto}`;
     }
-    const greet = newYear ? 4200 : 0; // 新年は「謹賀新年」の分だけ長く見せる
-    requestAnimationFrame(() => intro.classList.add('is-shown'));
-    if (newYear) setTimeout(() => intro.classList.add('is-greet'), 4300);
+    // 新年は、はじめに「謹賀新年」「令和〇年　干支」を書いて6.5秒見せ、消してから、いつものロゴを描く
+    const greet = newYear ? 7200 : 0;
+    if (newYear) {
+      requestAnimationFrame(() => intro.classList.add('is-greet'));
+      setTimeout(() => intro.classList.add('is-greet-out'), 6500);
+    }
+    setTimeout(() => requestAnimationFrame(() => intro.classList.add('is-shown')), greet);
     setTimeout(() => intro.classList.add('is-leaving'), 4300 + greet);
     setTimeout(() => { intro.classList.add('is-gone'); document.body.classList.remove('is-intro'); }, 4700 + greet);
     setTimeout(() => intro.remove(), 5700 + greet);
