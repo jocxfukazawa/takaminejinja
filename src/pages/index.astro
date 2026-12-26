@@ -8,6 +8,10 @@ import { UPLOADS, news, events, blog } from '../data/site';
 /** トップの演出の背景：'color'（にじんだ色）、'white'（白）、'clear'（透明。動画の上に直接） */
 const INTRO_MODE: 'color' | 'white' | 'clear' = 'clear';
 const ink = INTRO_MODE === 'white' ? '-ink' : '';
+/** 新年のご案内（1月1日〜15日だけ出す）に並べる行事 */
+const NEWYEAR_EVENTS = ['event-0101', 'event-0103', 'kuroboshi', 'event-0115']
+  .map((slug) => events.find((e) => e.slug === slug))
+  .filter((e): e is (typeof events)[number] => !!e);
 ---
 <Base front>
   <div class="p-hero">
@@ -32,6 +36,11 @@ const ink = INTRO_MODE === 'white' ? '-ink' : '';
           <img class="p-intro__char p-intro__char--shin" src={`/intro/shin${ink}.svg`} alt="" style="left:74.61%;top:59.84%;width:20.09%;height:8.11%" />
           <img class="p-intro__char p-intro__char--sha" src={`/intro/sha${ink}.svg`} alt="" style="left:74.39%;top:69.29%;width:24.17%;height:7.91%" />
         </div>
+        <!-- 新年だけ：ロゴのあとに「謹賀新年」を1字ずつ書くように出す -->
+        <div class="p-intro__greet" aria-hidden="true">
+          <p class="p-intro__kinga"><span>謹</span><span>賀</span><span>新</span><span>年</span></p>
+          <p class="p-intro__year" id="js-ny-year"></p>
+        </div>
       </div>
     </div>
     <script is:inline>
@@ -40,6 +49,32 @@ const ink = INTRO_MODE === 'white' ? '-ink' : '';
       else document.body.classList.add('is-intro');
     </script>
   </div>
+
+  <!-- 新年のご案内（1月1日〜15日だけ。html.is-newyear のときに出る） -->
+  <section class="p-newyear" aria-labelledby="newyear-title">
+    <div class="l-inner">
+      <h2 class="p-newyear__title" id="newyear-title">新年のご案内</h2>
+      <ul class="p-newyear__list">
+        <li class="p-newyear__item">
+          <a href="/access/">
+            <span class="p-newyear__date">お正月</span>
+            <span class="p-newyear__name">初詣</span>
+            <span class="p-newyear__desc">新年のご参拝を、心よりお待ちしております。</span>
+          </a>
+        </li>
+        {NEWYEAR_EVENTS.map((e) => (
+          <li class="p-newyear__item" data-schedule={JSON.stringify(e.schedule)}>
+            <a href={`/event/${e.slug}/`}>
+              <span class="p-newyear__date">{e.dateText}</span>
+              <span class="p-newyear__name">{e.title}</span>
+              <span class="p-newyear__done">終了しました</span>
+            </a>
+            {e.slug === 'kuroboshi' && <a class="p-newyear__btn" href="/reservation/advance/">黒星祈願祭の事前申し込み</a>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
 
   <section class="p-index-intro" id="intro">
     <div class="p-index-intro__text l-inner">
@@ -95,11 +130,28 @@ const ink = INTRO_MODE === 'white' ? '-ink' : '';
   const canvas = document.getElementById('js-intro-canvas') as HTMLCanvasElement | null;
   const mode = intro?.dataset.mode ?? 'color';
   if (intro && mode === 'clear') {
-    // 透明：動画の上にロゴを描き、終わったらロゴと薄い影をふわっと消す
-    requestAnimationFrame(() => intro.classList.add('is-shown'));
-    setTimeout(() => intro.classList.add('is-leaving'), 4300);
-    setTimeout(() => { intro.classList.add('is-gone'); document.body.classList.remove('is-intro'); }, 4700);
-    setTimeout(() => intro.remove(), 5700);
+    // 透明：動画の上にロゴを描き、終わったらロゴと薄い影をふわっと消す。
+    // 新年（html.is-newyear）は、ロゴのあとに「謹賀新年」と「令和〇年　干支」を書いてから消す
+    const newYear = document.documentElement.classList.contains('is-newyear');
+    if (newYear) {
+      // 新しい年（確認用に12月に出したときは、来年として表示する）
+      const jst = new Date(Date.now() + 9 * 3600e3);
+      const y = jst.getUTCFullYear() + (jst.getUTCMonth() === 11 ? 1 : 0);
+      const KANJI = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+      const kanji = (n: number) => (n === 1 ? '元' : n < 10 ? KANJI[n] : `${n >= 20 ? KANJI[Math.floor(n / 10)] : ''}十${n % 10 ? KANJI[n % 10] : ''}`);
+      const eto = '甲乙丙丁戊己庚辛壬癸'[(y - 4) % 10] + '子丑寅卯辰巳午未申酉戌亥'[(y - 4) % 12];
+      document.getElementById('js-ny-year')!.textContent = `令和${kanji(y - 2018)}年　${eto}`;
+    }
+    // 新年は、はじめに「謹賀新年」「令和〇年　干支」を書いて6.5秒見せ、消してから、いつものロゴを描く
+    const greet = newYear ? 7200 : 0;
+    if (newYear) {
+      requestAnimationFrame(() => intro.classList.add('is-greet'));
+      setTimeout(() => intro.classList.add('is-greet-out'), 6500);
+    }
+    setTimeout(() => requestAnimationFrame(() => intro.classList.add('is-shown')), greet);
+    setTimeout(() => intro.classList.add('is-leaving'), 4300 + greet);
+    setTimeout(() => { intro.classList.add('is-gone'); document.body.classList.remove('is-intro'); }, 4700 + greet);
+    setTimeout(() => intro.remove(), 5700 + greet);
   } else if (intro && canvas) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     const SCALE = 3; // 3px ごとの粒
@@ -171,5 +223,17 @@ const ink = INTRO_MODE === 'white' ? '-ink' : '';
     setTimeout(() => intro.classList.add('is-leaving'), DISSOLVE_AT - 400);
     window.addEventListener('resize', resize);
   }
-</script>
 
+  // 新年のご案内：終わった行事に「終了しました」を付ける（日本時間の今日で判断）
+  {
+    const t = new Date(Date.now() + 9 * 3600e3);
+    const today = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+    document.querySelectorAll<HTMLElement>('.p-newyear__item[data-schedule]').forEach((li) => {
+      const s = JSON.parse(li.dataset.schedule!) as { month: number; day?: number; endDay?: number };
+      // 確認用に12月に出したときは、来年1月の行事として扱う（まだ終わっていない）
+      const year = t.getUTCFullYear() + (t.getUTCMonth() === 11 ? 1 : 0);
+      const end = Date.UTC(year, s.month - 1, s.endDay ?? s.day ?? 1);
+      li.classList.toggle('is-done', today > end);
+    });
+  }
+</script>
