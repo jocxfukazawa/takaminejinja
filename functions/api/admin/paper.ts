@@ -16,7 +16,7 @@
 
 import { accessUser, type AccessEnv } from '../../../src/lib/access';
 import { AirtableError, F, createRecords, isConfigured, listRows, type AirtableEnv } from '../../../src/lib/airtable';
-import { MAX_PERSONS, PRAYERS, PRAYER_OTHER, storedDate, type Extra } from '../../../src/lib/reservation';
+import { MAX_PERSONS, PAPER_PRAYERS as PRAYERS, PRAYER_OTHER, storedDate, type Extra } from '../../../src/lib/reservation';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
