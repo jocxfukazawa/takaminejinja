@@ -12,7 +12,7 @@
  * paper を付けると「紙の申込書の入力」になる（神社の方だけ。/admin/paper/）：社務所で受け付けた紙の祈祷申込書を、
  * ご家族ぶんまとめて予約受付の表に入れる。住所・電話番号などは1回だけ、申込書の番号・生年月日（和暦）・初穂料は1人ずつ。
  */
-import { PRAYERS, PRAYER_OTHER, PHONE, MAX_PERSONS, ADVANCE_CUTOFF_HOUR } from '../lib/reservation';
+import { PRAYERS, PAPER_PRAYERS, PRAYER_OTHER, PHONE, MAX_PERSONS, ADVANCE_CUTOFF_HOUR } from '../lib/reservation';
 
 interface Props {
   advance?: boolean;
@@ -205,7 +205,7 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
         <div class="p-contact-form__label" id="p__i__-prayer-label">ご祈願内容<span class="p-required">必須</span></div>
         <div class="p-contact-form__field">
           <div class="p-reserve__prayers" role="group" aria-labelledby="p__i__-prayer-label" data-prayers>
-            {PRAYERS.map((p) => <label><input type="checkbox" name="p__i__-prayer" value={p.name} data-extras={p.extras.join(' ')} /> {p.name}</label>)}
+            {(paper ? PAPER_PRAYERS : PRAYERS).map((p) => <label><input type="checkbox" name="p__i__-prayer" value={p.name} data-extras={p.extras.join(' ')} /> {p.name}</label>)}
             <label><input type="checkbox" name="p__i__-prayer" value={PRAYER_OTHER} data-extras="other" /> {PRAYER_OTHER}</label>
           </div>
           <p class="p-reserve__help">複数のご祈願をお選びいただけます。</p>
