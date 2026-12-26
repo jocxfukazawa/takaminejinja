@@ -45,6 +45,28 @@ const isCurrent = (href: string) => current === href || (href !== '/' && current
     gtag('js', new Date());
     gtag('config', GA_ID);
   </script>
+  <!-- 新年（1月1日〜15日、日本時間）は html に is-newyear を付けて、新年の飾りとご案内を出す。
+       確認用に ?newyear=1（出す）・?newyear=0（出さない）で切り替えられる（そのタブの間は覚えておく） -->
+  <script is:inline>
+    (function () {
+      var d = new Date(Date.now() + 9 * 3600e3);
+      var on = d.getUTCMonth() === 0 && d.getUTCDate() <= 15;
+      try {
+        var q = new URLSearchParams(location.search).get('newyear');
+        if (q === '1' || q === '0') sessionStorage.setItem('newyear', q);
+        var saved = sessionStorage.getItem('newyear');
+        if (saved === '1') on = true;
+        if (saved === '0') on = false;
+      } catch (e) {}
+      if (!on) return;
+      document.documentElement.classList.add('is-newyear');
+      // 「謹賀新年」などを筆の字で出すための字（使う字だけを読み込む）
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Yuji+Syuku&display=swap&text=' + encodeURIComponent('謹賀新年令和元〇一二三四五六七八九十甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥のご案内');
+      document.head.appendChild(link);
+    })();
+  </script>
   <slot name="head" />
 </head>
 <body class:list={[front && 'is-front']}>

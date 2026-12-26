@@ -953,3 +953,55 @@ body.is-intro .p-hero__arrow { opacity: 0; }
 .p-reserve__family label { display: block; margin: 4px 0; }
 .p-reserve__family-title { margin: 0 0 6px; font-weight: 700; }
 .p-reserve__family .p-reserve__add { margin-top: 8px; }
+
+/* ───────── 新年（1月1日〜15日。html.is-newyear のときだけ） ───────── */
+:root { --newyear-mizuhiki: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20200%2028%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012H84M116%2012H198%22%20stroke%3D%22%23c8102e%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M2%2017H84M116%2017H198%22%20stroke%3D%22%23c9a045%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%2294%22%20cy%3D%2214.5%22%20r%3D%229%22%20stroke%3D%22%23c8102e%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%22106%22%20cy%3D%2214.5%22%20r%3D%229%22%20stroke%3D%22%23c9a045%22%20stroke-width%3D%222%22/%3E%3C/g%3E%3C/svg%3E"); --newyear-red: #b5121b; --newyear-gold: #c9a045; }
+/* 見出しの下に、紅白（紅と金）の水引の飾り */
+html.is-newyear .p-headline::after { content: ''; display: block; width: 160px; height: 22px; margin: 12px auto 0; background: var(--newyear-mizuhiki) center / contain no-repeat; }
+html.is-newyear .l-header { border-bottom: 2px solid var(--newyear-gold); }
+html.is-newyear .p-logoset { border-color: rgba(233, 200, 106, .75); }
+
+/* トップの「新年のご案内」 */
+.p-newyear { display: none; }
+html.is-newyear .p-newyear { display: block; padding: 50px 0 20px; background: #fff; }
+.p-newyear__title { margin: 0; font-family: 'Yuji Syuku', var(--font-mincho); font-size: 32px; font-weight: 400; color: var(--newyear-red); text-align: center; letter-spacing: .15em; }
+.p-newyear__title::after { content: ''; display: block; width: 200px; height: 28px; margin: 10px auto 0; background: var(--newyear-mizuhiki) center / contain no-repeat; }
+.p-newyear__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 28px 0 0; padding: 0; list-style: none; }
+.p-newyear__item { display: flex; flex-direction: column; background: #fffaf0; border: 1px solid #e6d3a3; }
+.p-newyear__item > a:first-child { display: block; flex: 1; padding: 16px 16px 14px; color: inherit; text-decoration: none; }
+.p-newyear__item > a:first-child:hover .p-newyear__name { text-decoration: underline; }
+.p-newyear__date { display: block; font-size: 13px; line-height: 1.5; color: #8a6d2b; }
+.p-newyear__name { display: block; margin-top: 4px; font-family: var(--font-mincho); font-size: 19px; font-weight: 700; color: var(--newyear-red); }
+.p-newyear__desc { display: block; margin-top: 6px; font-size: 13px; line-height: 1.6; }
+.p-newyear__done { display: none; margin-top: 6px; font-size: 12px; color: #888; }
+.p-newyear__item.is-done { opacity: .55; }
+.p-newyear__item.is-done .p-newyear__done { display: block; }
+.p-newyear__item.is-done .p-newyear__btn { display: none; }
+.p-newyear__btn { display: block; margin: 0 16px 16px; padding: 8px 10px; font-size: 13px; text-align: center; color: #fff; background: var(--newyear-red); text-decoration: none; }
+@media (max-width: 767px) {
+  html.is-newyear .p-newyear { padding-top: 36px; }
+  .p-newyear__title { font-size: 26px; }
+  .p-newyear__list { grid-template-columns: 1fr 1fr; }
+  .p-newyear__name { font-size: 17px; }
+}
+
+/* トップの演出：ロゴのあとに「謹賀新年」 */
+.p-intro__greet { position: absolute; inset: 0; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: min(4vh, 32px); opacity: 0; pointer-events: none; }
+.p-intro.is-greet .p-intro__greet { opacity: 1; }
+.p-intro__logo { transition: opacity .5s ease; }
+.p-intro.is-greet .p-intro__logo { opacity: 0; }
+.p-intro__kinga { margin: 0; writing-mode: vertical-rl; font-family: 'Yuji Syuku', var(--font-mincho); font-size: min(11vh, 96px); line-height: 1.05; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 16px rgba(110, 40, 50, .4); }
+.p-intro__kinga span {
+  display: inline-block; opacity: 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 55%); mask-image: linear-gradient(to bottom, #000 45%, transparent 55%);
+  -webkit-mask-size: 100% 200%; mask-size: 100% 200%; -webkit-mask-position: 0 100%; mask-position: 0 100%;
+}
+.p-intro.is-greet .p-intro__kinga span { animation: p-intro-write .5s cubic-bezier(.4, 0, .4, 1) forwards; }
+.p-intro.is-greet .p-intro__kinga span:nth-child(1) { animation-delay: .45s; }
+.p-intro.is-greet .p-intro__kinga span:nth-child(2) { animation-delay: .8s; }
+.p-intro.is-greet .p-intro__kinga span:nth-child(3) { animation-delay: 1.15s; }
+.p-intro.is-greet .p-intro__kinga span:nth-child(4) { animation-delay: 1.5s; }
+.p-intro__year { margin: 0; writing-mode: vertical-rl; font-family: 'Yuji Syuku', var(--font-mincho); font-size: min(5vh, 40px); letter-spacing: .12em; color: #ffe7a3; text-shadow: 0 0 2px rgba(0, 0, 0, .6), 0 2px 12px rgba(0, 0, 0, .55); opacity: 0; transform: translateY(-8px); }
+.p-intro.is-greet .p-intro__year { animation: p-intro-year .8s ease 2.05s forwards; }
+@keyframes p-intro-year { to { opacity: 1; transform: none; } }
+@media (max-width: 767px) { .p-intro__kinga { font-size: min(9vh, 64px); } .p-intro__year { font-size: min(4vh, 28px); } }
