@@ -3,7 +3,7 @@
  * 年賀状の宛名（神社の方だけ。Cloudflare Access のログインが必要）
  *
  * 台帳（御祈祷・御供）から、選んだ年の1月1日以降に御祈祷・御供の記録がある世帯・会社を選び、
- * 1世帯1枚で、世帯員全員（死去の方を除く）を連名にした宛名を、年賀はがきに縦書きで印刷する。
+ * 1世帯1枚で、世帯員全員（「死去」「印刷しない」にチェックのある方を除く）を連名にした宛名を、年賀はがきに縦書きで印刷する。
  *   - 世帯の選び方：台帳の行の「世帯ID」。空なら、その行の「個人ID」の方の世帯（会社・団体でない方を先に）
  *   - 名前の並び：続柄（世帯主→配偶者→親・祖父母→子など）、続柄がなければ年上の順
  *   - 同じ姓の方は、2人目から名だけを並べる（連名）
@@ -119,7 +119,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
 
   <script>
     type Ledger = { d: string; h: string[]; p: string[] };
-    type Person = { id: string; sei: string; mei: string; birth: string; rel: string; dead: boolean; deadDate: string; h: string[] };
+    type Person = { id: string; sei: string; mei: string; birth: string; rel: string; noPrint: boolean; dead: boolean; deadDate: string; h: string[] };
     type House = { id: string; name: string; kind: string; zip: string; address: string; building: string };
     type Entry = {
       house: House; company: boolean; members: Person[]; columns: { head: string; tail: string; sama: string }[];
@@ -223,17 +223,19 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           const house = houseById.get(id)!;
           const company = isCompany(house);
           const all = membersOf.get(id) ?? [];
-          const members = sortMembers(all.filter((p) => !p.dead), house.name);
+          const members = sortMembers(all.filter((p) => !p.dead && !p.noPrint), house.name);
+          const skipped = all.filter((p) => !p.dead && p.noPrint);
           const flags: Entry['flags'] = [];
           if (!house.address) flags.push({ text: '住所なし', strong: true });
           if (!house.zip) flags.push({ text: '郵便番号なし' });
-          if (!company && !members.length) flags.push({ text: '世帯員なし', strong: true });
+          if (!company && !members.length) flags.push({ text: skipped.length ? '全員が「印刷しない」' : '世帯員なし', strong: true });
+          if (skipped.length && members.length) flags.push({ text: `印刷しない：${skipped.map((p) => `${p.sei}　${p.mei}`).join('・')}` });
           const recentDead = all.filter((p) => p.dead && p.deadDate && p.deadDate >= aYearAgo);
           if (recentDead.length) flags.push({ text: `喪中かも（${recentDead.map((p) => p.mei).join('・')}様 ${recentDead[0].deadDate}）`, strong: true });
           if (members.length > 6) flags.push({ text: `${members.length}名（はがきに入るか確認）` });
           let columns = toColumns(members);
           if (company) columns = [{ head: '', tail: house.name, sama: members.length ? '' : '御中' }, ...members.map((p) => ({ head: '', tail: `${p.sei}　${p.mei}`.trim(), sama: '様' }))];
-          return { house, company, members, columns, flags, on: !!house.address, last: last.get(id)! };
+          return { house, company, members, columns, flags, on: !!house.address && (company || members.length > 0), last: last.get(id)! };
         });
         // 同じ住所の世帯が2つ以上
         const byAddr = new Map<string, Entry[]>();
@@ -252,6 +254,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           ...(noHouse ? [`世帯につながっていない記録が ${noHouse}行ありました（宛名には入りません）。`] : []),
           ...(people.missing.includes('続柄') ? ['個人の表に「続柄」の項目がないので、名前は年上の順に並べています。'] : []),
           ...(people.missing.includes('死去') ? ['個人の表に「死去」の項目がないので、亡くなった方も宛名に入ります。'] : []),
+          ...(people.missing.includes('印刷しない') ? ['個人の表に「印刷しない」の項目が見つからないので、その項目は見ていません。'] : []),
           '印のある世帯を確かめ、送らない世帯のチェックを外してから印刷してください。',
         ];
         setStatus(notes.join('\n'));

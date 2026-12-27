@@ -2,7 +2,7 @@
  * 年賀状の宛名づくり（/admin/nenga/）のために、台帳の3つの表を読んで返す（神社の方だけ）。
  *
  *   GET /api/admin/nenga?part=ledger&from=2024-01-01&offset=…  御祈祷・御供（その日以降の行）の世帯ID・個人ID
- *   GET /api/admin/nenga?part=person&offset=…                  個人（姓・名・生年月日・続柄・死去・世帯ID）
+ *   GET /api/admin/nenga?part=person&offset=…                  個人（姓・名・生年月日・続柄・死去・印刷しない・世帯ID）
  *   GET /api/admin/nenga?part=house&offset=…                   世帯・会社（名前・種類・郵便番号・住所・建物名等）
  *
  * 1回に読むのは最大 PAGES ページ（1ページ100行）まで。続きがあれば offset を返すので、画面が続きを読みにくる
@@ -39,13 +39,13 @@ const PARTS = {
   },
   person: {
     table: (env: Env) => env.AIRTABLE_PERSON_TABLE || '個人',
-    fields: ['姓', '名', '生年月日', '続柄', '死去', '世帯ID'],
-    optional: ['続柄', '死去'],
+    fields: ['姓', '名', '生年月日', '続柄', '死去', '印刷しない', '世帯ID'],
+    optional: ['続柄', '死去', '印刷しない'],
     out: (r: AirtableRecord) => {
       const dead = r.fields['死去'];
       return {
         id: r.id, sei: str(r.fields['姓']), mei: str(r.fields['名']), birth: str(r.fields['生年月日']).slice(0, 10),
-        rel: str(r.fields['続柄']), dead: !!dead && dead !== false, deadDate: typeof dead === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dead) ? dead.slice(0, 10) : '',
+        rel: str(r.fields['続柄']), noPrint: !!r.fields['印刷しない'], dead: !!dead && dead !== false, deadDate: typeof dead === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dead) ? dead.slice(0, 10) : '',
         h: ids(r.fields['世帯ID']),
       };
     },
