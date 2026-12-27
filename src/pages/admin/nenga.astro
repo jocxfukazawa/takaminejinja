@@ -7,8 +7,8 @@
  *   - 世帯の選び方：台帳の行の「世帯ID」。空なら、その行の「個人ID」の方の世帯（会社・団体でない方を先に）
  *   - 名前の並び：続柄（世帯主→配偶者→親・祖父母→子など）、続柄がなければ年上の順
  *   - 同じ姓の方は、2人目から名だけを並べる（連名）
- *   - 会社・団体は、会社名の後にその表につながっている方の名前（だれもいなければ「御中」）
- * 送らない世帯は、一覧でチェックを外す。CSV でも出せる（宛名ソフトなどで使うとき）。
+ *   - 会社・団体は、会社名の後にその表につながっている方の名前（だれもいなければ最初はチェックを外す。手で付ければ「御中」）
+ * 印刷する方（死去・印刷しないを除く）がいない世帯・会社は、最初からチェックを外す。送らない世帯は、一覧でチェックを外す。CSV でも出せる（宛名ソフトなどで使うとき）。
  * 自分で付け外ししたチェックと、位置の調整は、このパソコンのブラウザに覚えておく（読み込み直しても、開き直しても残る）。
  * 前に読み込んだときと宛名・住所が変わった世帯には「前と変わった」の印を付ける。
  * Airtable の表は読むだけで、書き換えない。
@@ -126,7 +126,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     type House = { id: string; name: string; kind: string; zip: string; address: string; building: string };
     type Entry = {
       house: House; company: boolean; members: Person[]; columns: { head: string; tail: string; sama: string }[];
-      flags: { text: string; strong?: boolean }[]; on: boolean; auto: boolean; last: string;
+      flags: { text: string; strong?: boolean }[]; on: boolean; auto: boolean; allNoPrint: boolean; last: string;
     };
 
     const SENDER = { zip: '678-1241', address: '兵庫県赤穂郡上郡町山野里二七四五', name: '高嶺神社' };
@@ -271,15 +271,16 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           const flags: Entry['flags'] = [];
           if (!house.address) flags.push({ text: '住所なし', strong: true });
           if (!house.zip) flags.push({ text: '郵便番号なし' });
-          if (!company && !members.length) flags.push({ text: skipped.length ? '全員が「印刷しない」' : '世帯員なし', strong: true });
+          // 印刷する方がいない世帯・会社は印刷しない（会社・団体も同じ）
+          if (!members.length) flags.push({ text: skipped.length ? '全員が「印刷しない」' : company ? 'つながっている方なし' : '世帯員なし', strong: true });
           if (skipped.length && members.length) flags.push({ text: `印刷しない：${skipped.map((p) => `${p.sei}　${p.mei}`).join('・')}` });
           const recentDead = all.filter((p) => p.dead && p.deadDate && p.deadDate >= aYearAgo);
           if (recentDead.length) flags.push({ text: `喪中かも（${recentDead.map((p) => p.mei).join('・')}様 ${recentDead[0].deadDate}）`, strong: true });
           if (members.length > 6) flags.push({ text: `${members.length}名（はがきに入るか確認）` });
           let columns = toColumns(members);
           if (company) columns = [{ head: '', tail: house.name, sama: members.length ? '' : '御中' }, ...members.map((p) => ({ head: '', tail: `${p.sei}　${p.mei}`.trim(), sama: '様' }))];
-          const auto = !!house.address && (company || members.length > 0);
-          return { house, company, members, columns, flags, on: auto, auto, last: last.get(id)! };
+          const auto = !!house.address && members.length > 0;
+          return { house, company, members, columns, flags, on: auto, auto, allNoPrint: !members.length && skipped.length > 0, last: last.get(id)! };
         });
         // 同じ住所の世帯が2つ以上
         const byAddr = new Map<string, Entry[]>();
@@ -391,9 +392,11 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       setOn([entries[Number(el.dataset.i)]], el.checked);
     });
     $('check-all').addEventListener('change', (ev) => {
-      setOn(entries, (ev.target as HTMLInputElement).checked);
+      const on = (ev.target as HTMLInputElement).checked;
+      // 全員が「印刷しない」の世帯・会社には、まとめてはチェックを付けない
+      setOn(on ? entries.filter((e) => !e.allNoPrint) : entries, on);
     });
-    $('all-on').addEventListener('click', () => setOn(entries, true));
+    $('all-on').addEventListener('click', () => setOn(entries.filter((e) => !e.allNoPrint), true));
     $('reset').addEventListener('click', () => {
       if (!confirm('自分で付け外ししたチェックを忘れて、最初の状態（住所なしなどを除いて全部チェック）に戻します。よろしいですか？')) return;
       save(KEY_CHOICE, {});
