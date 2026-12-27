@@ -10,12 +10,14 @@
  *   生年月日は和暦（元号・年・月・日）で受け取り、Web の予約と同じ「YYYY/MM/DD」で入れる。
  *   画面で登録済みの方を選んだときは、その方の個人・世帯の ID を「既存個人ID」「既存世帯ID」に入れる。
  *   初穂料は、入っていれば「初穂料」の項目に入れる（その項目が数式などで書き込めなければ、入れずに知らせる）。
+ *   登録済みの方を選んで生年月日を書き直し、「個人の表の生年月日も直す」にチェックを入れたとき（fixBirth）は、
+ *   予約受付に書き込んだあとで、その方の個人の「生年月日」（あれば「元号」「年」「月」「日」も）を書き換える。
  *
  * Cloudflare Access のログインを通ってきたときだけ受け付ける（src/lib/access.ts）。
  */
 
 import { accessUser, type AccessEnv } from '../../../src/lib/access';
-import { AirtableError, F, createRecords, isConfigured, listRows, type AirtableEnv } from '../../../src/lib/airtable';
+import { AirtableError, F, createRecords, isConfigured, listRows, updateRecords, type AirtableEnv } from '../../../src/lib/airtable';
 import { MAX_PERSONS, PAPER_PRAYERS as PRAYERS, PRAYER_OTHER, storedDate, type Extra } from '../../../src/lib/reservation';
 
 const json = (body: unknown, status = 200) =>
@@ -62,6 +64,8 @@ interface PersonIn {
   father?: string; fatherKana?: string; mother?: string; motherKana?: string; fee?: string | number;
   /** 2人目から：1人目と住所が違うときだけ、その方の住所・電話番号 */
   own?: boolean; zip?: string; address?: string; building?: string; tel?: string;
+  /** 登録済みの方の生年月日の誤りを、個人の表でも直す */
+  fixBirth?: boolean;
 }
 
 export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ request, env }) => {
@@ -108,6 +112,7 @@ export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ re
     if (gender && !GENDERS.includes(gender)) return fail(`性別を選び直してください。${who}`);
     // 生年月日（和暦）。入っていなければ空のまま
     let birth = '';
+    let wareki: { era: string; y: number; m: number; d: number } | null = null;
     const era = clean(p.era);
     const y = Number(clean(p.y).replace(/^元$/, '1'));
     const m = Number(clean(p.m));
@@ -116,6 +121,7 @@ export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ re
       const key = warekiToKey(era, y, m, d);
       if (!key) return fail(`生年月日を正しく入れてください（${era}${clean(p.y)}年${clean(p.m)}月${clean(p.d)}日）。${who}`);
       birth = key.replace(/-/g, '/');
+      wareki = { era, y, m, d };
     }
     // ご祈願（複数）
     // ご祈願の名前は全角のかっこを含むので、全角・半角をそろえずに（前後の空白だけ取って）比べる
@@ -151,7 +157,8 @@ export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ re
     const place = own
       ? { zip: ownZip, address: ownAddress, building: text(p.building), tel: clean(p.tel).replace(/[^0-9-]/g, '') }
       : { zip, address, building, tel };
-    people.push({ ...place, no, sei, mei, seiKana, meiKana, gender, special, birth, personId, houseId, personRec, houseRec, prayerNames, extras, haraobi, car, parents, fee });
+    const fixBirth = p.fixBirth === true && !!personRec && !!birth;
+    people.push({ ...place, fixBirth, wareki, no, sei, mei, seiKana, meiKana, gender, special, birth, personId, houseId, personRec, houseRec, prayerNames, extras, haraobi, car, parents, fee });
   }
 
   // 番号の重なり（この入力の中、予約受付の表）。番号のない申込書は調べない
@@ -279,5 +286,33 @@ export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ re
     const detail = e instanceof AirtableError ? `（${e.message}）` : '';
     return fail(`予約受付の表に書き込めませんでした。${detail}`, 502);
   }
-  return json({ ok: true, numbers, names: people.map((p) => [p.sei, p.mei].filter(Boolean).join('　')), warning });
+
+  // ── 登録済みの方の生年月日を、個人の表でも直す ──
+  const fixes = people.filter((p) => p.fixBirth);
+  const fixed: string[] = [];
+  if (fixes.length) {
+    const personTable = env.AIRTABLE_PERSON_TABLE || '個人';
+    const label = (p: (typeof people)[number]) => `${[p.sei, p.mei].filter(Boolean).join('　')}（${p.wareki ? `${p.wareki.era}${p.wareki.y === 1 ? '元' : p.wareki.y}年${p.wareki.m}月${p.wareki.d}日` : p.birth}）`;
+    for (const p of fixes) {
+      const full: Record<string, unknown> = { 生年月日: p.birth.replace(/\//g, '-'), ...(p.wareki ? { 元号: p.wareki.era, 年: p.wareki.y, 月: p.wareki.m, 日: p.wareki.d } : {}) };
+      try {
+        // 個人の表に「元号」「年」「月」「日」がなければ、生年月日だけを直す
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await updateRecords(env, [{ id: p.personRec, fields: full }], personTable);
+            break;
+          } catch (e) {
+            const name = e instanceof AirtableError && e.type === 'UNKNOWN_FIELD_NAME' ? ['元号', '年', '月', '日'].find((f) => f in full && e.message.includes(`"${f}"`)) : undefined;
+            if (!name || attempt > 4) throw e;
+            delete full[name];
+          }
+        }
+        fixed.push(label(p));
+      } catch (e) {
+        console.error('admin/paper: 個人の生年月日を直せませんでした', e);
+        warning += `${warning ? '\n' : ''}${label(p)}：個人の表の生年月日を直せませんでした。Airtable の個人の表で直してください${e instanceof AirtableError ? `（${e.message}）` : ''}。`;
+      }
+    }
+  }
+  return json({ ok: true, fixed, numbers, names: people.map((p) => [p.sei, p.mei].filter(Boolean).join('　')), warning });
 };

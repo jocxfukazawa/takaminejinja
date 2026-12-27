@@ -213,9 +213,10 @@ export async function createRecords(env: AirtableEnv, list: Record<string, unkno
   return created;
 }
 
-export async function updateRecords(env: AirtableEnv, list: { id: string; fields: Record<string, unknown> }[]) {
+/** 行を書き換える。table を省くと予約受付の表 */
+export async function updateRecords(env: AirtableEnv, list: { id: string; fields: Record<string, unknown> }[], table = env.AIRTABLE_TABLE!) {
   for (const part of chunks(list)) {
-    await call(env, tableUrl(env, env.AIRTABLE_TABLE!), {
+    await call(env, tableUrl(env, table), {
       method: 'PATCH',
       body: JSON.stringify({ records: part, typecast: true }),
     });

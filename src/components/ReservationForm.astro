@@ -185,6 +185,11 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
             <label><input name="p__i__-d" type="text" inputmode="numeric" maxlength="2" aria-label="日" /> 日</label>
           </div>
           <p class="p-reserve__help">申込書のとおり和暦で入れてください（元年は「1」）。分からなければ空のままで構いません。</p>
+          <div class="p-reserve__birthfix" data-birthfix hidden>
+            <p data-birthfix-text></p>
+            <label><input type="checkbox" data-birthfix-check /> 登録の誤りなので、個人の表の生年月日も、この生年月日に直す</label>
+            <p class="p-reserve__help">チェックを入れないで登録すると、登録済みの方を選んだことを取り消して登録します（「確認・登録」で、名前と生年月日から探し直します）。</p>
+          </div>
         </div>
       </div>
       ) : (
@@ -810,6 +815,23 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
   const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   const birthText = (p: Found) => (p.wareki ? `${p.wareki.era}${p.wareki.y === 1 ? '元' : p.wareki.y}年${p.wareki.m}月${p.wareki.d}日` : '生年月日なし');
   const describe = (p: Found) => `${p.name || `${p.sei}　${p.mei}`}（${birthText(p)}${p.house ? `・${p.house.address}` : ''}）`;
+  /** その方の欄の生年月日（和暦）を1つの文字にする（比べるため）。空なら '' */
+  const birthOf = (card: HTMLElement) => {
+    const pre = prefixOf(card);
+    const parts = ['era', 'y', 'm', 'd'].map((k) => ((form.elements.namedItem(`${pre}-${k}`) as HTMLInputElement | null)?.value ?? '').normalize('NFKC').trim().replace(/^元$/, '1').replace(/^0+(?=\d)/, ''));
+    return parts.some(Boolean) ? parts.join('|') : '';
+  };
+  /** 登録済みの方を選んだあとで生年月日だけを書き直したか（空にしたときは、書き直していないとみなす） */
+  const birthChanged = (card: HTMLElement) => !!card.dataset.personId && birthOf(card) !== '' && birthOf(card) !== (card.dataset.pickedBirth ?? '');
+  /** 生年月日を書き直したら、「個人の表の生年月日も直す」を出す（元に戻したら隠す） */
+  function updateBirthFix(card: HTMLElement) {
+    const box = card.querySelector<HTMLElement>('[data-birthfix]');
+    if (!box) return;
+    const changed = birthChanged(card);
+    if (!changed) box.querySelector<HTMLInputElement>('[data-birthfix-check]')!.checked = false;
+    box.hidden = !changed;
+    box.querySelector('[data-birthfix-text]')!.textContent = `生年月日が、登録済みの内容（${card.dataset.pickedBirthText ?? ''}）と違います。`;
+  }
   /** 選んだ方の内容を、その方の欄に入れる */
   const fillPerson = (card: HTMLElement, p: Found) => {
     const pre = prefixOf(card);
@@ -821,6 +843,9 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     set('era', p.wareki?.era ?? ''); set('y', p.wareki ? String(p.wareki.y) : ''); set('m', p.wareki ? String(p.wareki.m) : ''); set('d', p.wareki ? String(p.wareki.d) : '');
     card.querySelectorAll<HTMLInputElement>(`input[name="${pre}-gender"]`).forEach((r) => (r.checked = r.value === p.gender));
     card.dataset.personId = p.name;
+    card.dataset.pickedBirth = p.wareki ? birthOf(card) : '';
+    card.dataset.pickedBirthText = p.wareki ? birthText(p) : '登録なし';
+    updateBirthFix(card);
     card.dataset.houseId = p.house && !p.house.company ? p.house.name : '';
     card.dataset.personRec = p.id;
     card.dataset.houseRec = p.house && !p.house.company ? p.house.id : '';
@@ -923,14 +948,17 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
         return;
       }
       // 選んだあとで名前・ふりがな・生年月日を書き直したら、取り違えを防ぐため、選んだことを取り消す
-      if (card.dataset.personId && el.matches('[name$="-sei"], [name$="-mei"], [name$="-sei-kana"], [name$="-mei-kana"], [name$="-era"], [name$="-y"], [name$="-m"], [name$="-d"]')) {
-        unpick(card, '名前・生年月日を書き直したので、登録済みの方を選んだことを取り消しました（「確認・登録」で探し直します）。');
+      if (card.dataset.personId && el.matches('[name$="-sei"], [name$="-mei"], [name$="-sei-kana"], [name$="-mei-kana"]')) {
+        unpick(card, '名前を書き直したので、登録済みの方を選んだことを取り消しました（「確認・登録」で探し直します）。');
+        return;
       }
+      // 生年月日を書き直したときは、選んだままにして、個人の表も直すかを聞く
+      if (card.dataset.personId && el.matches('[name$="-y"], [name$="-m"], [name$="-d"]')) updateBirthFix(card);
     });
     persons.addEventListener('change', (e) => {
       const el = e.target as HTMLElement;
       const card = el.closest<HTMLElement>('[data-person]');
-      if (card?.dataset.personId && el.matches('[name$="-era"]')) unpick(card, '生年月日を書き直したので、登録済みの方を選んだことを取り消しました。');
+      if (card?.dataset.personId && el.matches('[name$="-era"]')) updateBirthFix(card);
     });
     persons.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-unpick]');
@@ -942,6 +970,8 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     delete card.dataset.houseId;
     delete card.dataset.personRec;
     delete card.dataset.houseRec;
+    delete card.dataset.pickedBirth;
+    updateBirthFix(card);
     const picked = card.querySelector<HTMLElement>('[data-picked]')!;
     picked.textContent = note;
     picked.hidden = !note;
@@ -956,14 +986,19 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     const people = [...persons.querySelectorAll<HTMLElement>('[data-person]')].map((card) => {
       const pre = prefixOf(card);
       const v = (k: string) => val(`${pre}-${k}`);
+      // 生年月日を書き直したのに「個人の表も直す」にチェックがなければ、選んだことを取り消して送る（確認・登録で探し直す）
+      const changed = birthChanged(card);
+      const fixBirth = changed && !!card.querySelector<HTMLInputElement>('[data-birthfix-check]')?.checked;
+      const keep = !changed || fixBirth;
       return {
+        fixBirth,
         no: v('no'), sei: v('sei'), mei: v('mei'), seiKana: v('sei-kana'), meiKana: v('mei-kana'), special: v('special'),
         gender: checked(`${pre}-gender`), era: v('era'), y: v('y'), m: v('m'), d: v('d'),
         prayers: [...card.querySelectorAll<HTMLInputElement>(`input[name="${pre}-prayer"]:checked`)].map((c) => c.value),
         other: v('prayer-other'), haraobi: checked(`${pre}-haraobi`), car: v('car'),
         father: v('father'), fatherKana: v('father-kana'), mother: v('mother'), motherKana: v('mother-kana'), fee: v('fee'),
-        personId: card.dataset.personId ?? '', houseId: card.dataset.houseId ?? '',
-        personRec: card.dataset.personRec ?? '', houseRec: card.dataset.houseRec ?? '',
+        personId: keep ? card.dataset.personId ?? '' : '', houseId: keep ? card.dataset.houseId ?? '' : '',
+        personRec: keep ? card.dataset.personRec ?? '' : '', houseRec: keep ? card.dataset.houseRec ?? '' : '',
         own: !!card.querySelector<HTMLInputElement>('[data-own-toggle]')?.checked,
         zip: v('zip'), address: v('address'), building: v('building'), tel: v('tel'),
       };
@@ -978,7 +1013,7 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin',
       });
       let res = await send();
-      let data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; numbers?: string[]; names?: string[]; warning?: string; duplicates?: Dup[] };
+      let data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; numbers?: string[]; names?: string[]; warning?: string; fixed?: string[]; duplicates?: Dup[] };
       // 同じ御祈祷日に同じ方の予約がすでにあるとき：確かめてから、重ねて登録する
       if (res.status === 409 && data.duplicates?.length) {
         const lines = data.duplicates.map((d) => `・${d.rowName || d.name}（${d.no ? `予約番号 ${d.no}・` : ''}${d.route || '受付経路なし'}・${d.status}）`).join('\n');
@@ -1005,6 +1040,11 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
         const next = document.createElement('span');
         next.textContent = '予約受付の画面で、1人目の行の「確認・登録」を押してください。続けて次の申込書を入れられます。';
         done.appendChild(next);
+        if (data.fixed?.length) {
+          const f = document.createElement('span');
+          f.textContent = `個人の表の生年月日を直しました：${data.fixed.join('、')}`;
+          done.appendChild(f);
+        }
         if (data.warning) {
           const w = document.createElement('span');
           w.className = 'is-warning';
