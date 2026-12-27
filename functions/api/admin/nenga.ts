@@ -3,7 +3,7 @@
  *
  *   GET /api/admin/nenga?part=ledger&from=2024-01-01&offset=…  御祈祷・御供（その日以降の行）の世帯ID・個人ID
  *   GET /api/admin/nenga?part=person&offset=…                  個人（姓・名・生年月日・続柄・死去・印刷しない・世帯ID）
- *   GET /api/admin/nenga?part=house&offset=…                   世帯・会社（名前・種類・郵便番号・住所・建物名等）
+ *   GET /api/admin/nenga?part=house&offset=…                   世帯・会社（名前・種類・郵便番号・住所・建物名等・印刷しない）
  *
  * 1回に読むのは最大 PAGES ページ（1ページ100行）まで。続きがあれば offset を返すので、画面が続きを読みにくる
  * （Cloudflare の1回あたりの通信回数の上限に掛からないように）。宛名の組み立ては画面の側で行う。
@@ -52,11 +52,11 @@ const PARTS = {
   },
   house: {
     table: (env: Env) => env.AIRTABLE_HOUSE_TABLE || '世帯・会社',
-    fields: ['世帯・会社名', '世帯・会社の種類', '郵便番号', '住所', '建物名等'],
-    optional: ['建物名等'],
+    fields: ['世帯・会社名', '世帯・会社の種類', '郵便番号', '住所', '建物名等', '印刷しない'],
+    optional: ['建物名等', '印刷しない'],
     out: (r: AirtableRecord) => ({
       id: r.id, name: str(r.fields['世帯・会社名']), kind: str(r.fields['世帯・会社の種類']),
-      zip: str(r.fields['郵便番号']).replace(/[^0-9]/g, ''), address: str(r.fields['住所']), building: str(r.fields['建物名等']),
+      zip: str(r.fields['郵便番号']).replace(/[^0-9]/g, ''), address: str(r.fields['住所']), building: str(r.fields['建物名等']), noPrint: !!r.fields['印刷しない'],
     }),
   },
 };

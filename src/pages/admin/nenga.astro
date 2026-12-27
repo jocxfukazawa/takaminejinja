@@ -123,7 +123,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
   <script>
     type Ledger = { d: string; h: string[]; p: string[] };
     type Person = { id: string; sei: string; mei: string; birth: string; rel: string; noPrint: boolean; dead: boolean; deadDate: string; h: string[] };
-    type House = { id: string; name: string; kind: string; zip: string; address: string; building: string };
+    type House = { id: string; name: string; kind: string; zip: string; address: string; building: string; noPrint?: boolean };
     type Entry = {
       house: House; company: boolean; members: Person[]; columns: { head: string; tail: string; sama: string }[];
       flags: { text: string; strong?: boolean }[]; on: boolean; auto: boolean; last: string;
@@ -269,6 +269,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           const members = sortMembers(all.filter((p) => !p.dead && !p.noPrint), house.name);
           const skipped = all.filter((p) => !p.dead && p.noPrint);
           const flags: Entry['flags'] = [];
+          if (house.noPrint) flags.push({ text: `「印刷しない」の${company ? '会社・団体' : '世帯'}`, strong: true });
           if (!house.address) flags.push({ text: '住所なし', strong: true });
           if (!house.zip) flags.push({ text: '郵便番号なし' });
           if (!company && !members.length) flags.push({ text: skipped.length ? '全員が「印刷しない」' : '世帯員なし', strong: true });
@@ -278,7 +279,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           if (members.length > 6) flags.push({ text: `${members.length}名（はがきに入るか確認）` });
           let columns = toColumns(members);
           if (company) columns = [{ head: '', tail: house.name, sama: members.length ? '' : '御中' }, ...members.map((p) => ({ head: '', tail: `${p.sei}　${p.mei}`.trim(), sama: '様' }))];
-          const auto = !!house.address && (company || members.length > 0);
+          const auto = !house.noPrint && !!house.address && (company || members.length > 0);
           return { house, company, members, columns, flags, on: auto, auto, last: last.get(id)! };
         });
         // 同じ住所の世帯が2つ以上
@@ -300,7 +301,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         let added = 0;
         for (const e of entries) {
           const id = e.house.id;
-          if (id in choice) e.on = choice[id];
+          if (id in choice && !e.house.noPrint) e.on = choice[id];
           const sig = [e.house.zip, e.house.address, e.house.building, nameText(e)].join('|');
           snap[id] = sig;
           if (prev && prev[id] !== undefined && prev[id] !== sig) {
@@ -318,6 +319,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           ...(noHouse ? [`世帯につながっていない記録が ${noHouse}行ありました（宛名には入りません）。`] : []),
           ...(people.missing.includes('続柄') ? ['個人の表に「続柄」の項目がないので、名前は年上の順に並べています。'] : []),
           ...(people.missing.includes('死去') ? ['個人の表に「死去」の項目がないので、亡くなった方も宛名に入ります。'] : []),
+          ...(houses.missing.includes('印刷しない') ? ['世帯・会社の表に「印刷しない」の項目が見つからないので、その項目は見ていません。'] : []),
           ...(people.missing.includes('印刷しない') ? ['個人の表に「印刷しない」の項目が見つからないので、その項目は見ていません。'] : []),
           ...(prev ? [`前に読み込んだときから、宛名・住所が変わった世帯 ${changed}件、新しく入った世帯 ${added}件（「印のある世帯だけ」で確かめられます）。`] : []),
           ...(Object.keys(choice).length ? [`前に付け外ししたチェック ${Object.keys(choice).length}件を、そのまま戻しました。`] : []),
@@ -391,9 +393,10 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       setOn([entries[Number(el.dataset.i)]], el.checked);
     });
     $('check-all').addEventListener('change', (ev) => {
-      setOn(entries, (ev.target as HTMLInputElement).checked);
+      const on = (ev.target as HTMLInputElement).checked;
+      setOn(on ? entries.filter((e) => !e.house.noPrint) : entries, on);
     });
-    $('all-on').addEventListener('click', () => setOn(entries, true));
+    $('all-on').addEventListener('click', () => setOn(entries.filter((e) => !e.house.noPrint), true));
     $('reset').addEventListener('click', () => {
       if (!confirm('自分で付け外ししたチェックを忘れて、最初の状態（住所なしなどを除いて全部チェック）に戻します。よろしいですか？')) return;
       save(KEY_CHOICE, {});
