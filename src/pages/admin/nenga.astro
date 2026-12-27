@@ -486,20 +486,21 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
 
     // ── CSV（筆まめに読み込む形） ──
     // 氏名（姓と名のあいだは全角の空白）、連名1・連名2…（同じ姓の方は名だけ、違う姓の方は氏名）、郵便番号、住所1、住所2（建物名等）、メモ。
-    // 敬称は付けない（筆まめの側で付ける）。会社・団体は会社名を入れず、つながっている方の名前だけ（だれもいなければ氏名に会社名）。
+    // 敬称は付けない（筆まめの側で付ける）。会社・団体は会社名を入れず、つながっている方の名前だけ。だれもいないとき（手でチェックを付けたとき）だけ、氏名は空で「会社名」の列に会社名を入れる（筆まめが「御中」を付ける）。
     $('csv').addEventListener('click', () => {
       const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
       const full = (p: Person) => `${p.sei}　${p.mei}`.trim();
       const rows = targets().map((e) => {
         const [first, ...rest] = e.members;
-        const name = first ? full(first) : e.house.name;
+        const name = first ? full(first) : '';
+        const company = first ? '' : e.house.name;
         const renmei = rest.map((p) => (norm(p.sei) === norm(first.sei) ? p.mei : full(p)));
         const memo = [e.house.name + (e.company ? '（会社・団体）' : ''), ...e.flags.map((f) => f.text)].join('／');
-        return { name, renmei, zip: e.house.zip ? `${e.house.zip.slice(0, 3)}-${e.house.zip.slice(3)}` : '', address: e.house.address, building: e.house.building, memo };
+        return { name, renmei, company, zip: e.house.zip ? `${e.house.zip.slice(0, 3)}-${e.house.zip.slice(3)}` : '', address: e.house.address, building: e.house.building, memo };
       });
       const max = Math.max(1, ...rows.map((r) => r.renmei.length));
-      const head = ['氏名', ...Array.from({ length: max }, (_, i) => `連名${i + 1}`), '郵便番号', '住所1', '住所2', 'メモ'];
-      const lines = rows.map((r) => [r.name, ...Array.from({ length: max }, (_, i) => r.renmei[i] ?? ''), r.zip, r.address, r.building, r.memo]);
+      const head = ['氏名', ...Array.from({ length: max }, (_, i) => `連名${i + 1}`), '会社名', '郵便番号', '住所1', '住所2', 'メモ'];
+      const lines = rows.map((r) => [r.name, ...Array.from({ length: max }, (_, i) => r.renmei[i] ?? ''), r.company, r.zip, r.address, r.building, r.memo]);
       const csv = '\ufeff' + [head, ...lines].map((r) => r.map(q).join(',')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
