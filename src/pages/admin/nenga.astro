@@ -29,7 +29,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
   <title>年賀状の宛名 - 高嶺神社</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;700&display=block" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;700&family=Yuji+Syuku&family=Klee+One:wght@600&display=block" />
   <style is:global>
     @page { size: 100mm 148mm; margin: 0; }
     * { box-sizing: border-box; }
@@ -59,6 +59,14 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
 
     /* はがき（100 × 148 mm）。位置は左上からの mm。--dx / --dy で全体を動かす（プリンターのずれの調整） */
     .card { position: relative; width: 100mm; height: 148mm; overflow: hidden; background: #fffdf8; box-shadow: 0 0 0 .3mm #bbb; font-family: "Noto Serif JP", serif; color: #000; page-break-after: always; break-after: page; }
+    /* 宛名の字（「字の形」で選ぶ）。楷書体は、パソコンに入っている楷書体（Office の HG正楷書体 など）を使い、なければ楷書風の字にする */
+    .card.f-kai { font-family: "HG正楷書体-PRO", "HGP正楷書体", "HGS正楷書体", "HG正楷書体", "AR P楷書体L", "DF平成楷書体", "Yuji Syuku", "Noto Serif JP", serif; }
+    .card.f-syuku { font-family: "Yuji Syuku", "Noto Serif JP", serif; }
+    .card.f-klee { font-family: "Klee One", "Noto Serif JP", serif; }
+    .card.f-kai *, .card.f-syuku *, .card.f-klee * { font-weight: inherit !important; }
+    .card.f-kai, .card.f-syuku { font-weight: 400; font-synthesis: none; }
+    .card.f-klee { font-weight: 600; font-synthesis: none; }
+    .card .zip, .card .from-zip { font-weight: 500 !important; }
     .card__in { position: absolute; inset: 0; transform: translate(var(--dx, 0mm), var(--dy, 0mm)); }
     .zip { position: absolute; top: 12mm; width: 5.7mm; height: 8mm; display: flex; align-items: center; justify-content: center; font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; font-size: 5.2mm; font-weight: 500; }
     .zipbox .zip { outline: .2mm dashed #e88; }
@@ -95,6 +103,12 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     <div class="row">
       <label><input type="checkbox" id="opt-company" checked /> 会社・団体も送る</label>
       <label><input type="checkbox" id="opt-from" checked /> 差出人（高嶺神社）を印刷する</label>
+      <label>字の形：<select id="opt-font">
+        <option value="kai">楷書体（パソコンの楷書体。なければ楷書風）</option>
+        <option value="syuku">楷書風（筆の字）</option>
+        <option value="klee">教科書体風</option>
+        <option value="mincho">明朝体</option>
+      </select></label>
       <label>数字：<select id="opt-num"><option value="kan">漢数字（一二三）</option><option value="ara">算用数字（123）</option></select></label>
       <label>位置の調整：右へ <input type="number" id="dx" value="0" step="0.5" /> mm　下へ <input type="number" id="dy" value="0" step="0.5" /> mm</label>
     </div>
@@ -104,7 +118,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       <label><input type="checkbox" id="opt-flagged" /> 印のある世帯だけを一覧に出す</label>
       <button type="button" id="all-on" disabled>全部チェック</button>
       <button type="button" id="reset" disabled>チェックを最初に戻す</button>
-      <button type="button" id="csv" disabled>CSV を保存</button>
+      <button type="button" id="csv" disabled>筆まめ用の CSV を保存</button>
       <button type="button" class="print" id="print" disabled>チェックした世帯を印刷</button>
     </div>
     <p class="status" id="status">年を選んで「読み込む」を押してください。</p>
@@ -409,9 +423,12 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       $<HTMLInputElement>('dx').value = offset.dx;
       $<HTMLInputElement>('dy').value = offset.dy;
     }
+    const font = load<string>('nenga-font');
+    if (font && $<HTMLSelectElement>('opt-font').querySelector(`option[value="${font}"]`)) $<HTMLSelectElement>('opt-font').value = font;
+    $('opt-font').addEventListener('input', () => save('nenga-font', $<HTMLSelectElement>('opt-font').value));
     for (const id of ['dx', 'dy']) $(id).addEventListener('input', () => save(KEY_OFFSET, { dx: $<HTMLInputElement>('dx').value, dy: $<HTMLInputElement>('dy').value }));
     for (const id of ['opt-company', 'opt-flagged']) $(id).addEventListener('change', render);
-    for (const id of ['opt-from', 'opt-num', 'opt-preview', 'opt-zipbox', 'dx', 'dy']) $(id).addEventListener('input', renderCards);
+    for (const id of ['opt-font', 'opt-from', 'opt-num', 'opt-preview', 'opt-zipbox', 'dx', 'dy']) $(id).addEventListener('input', renderCards);
 
     // ── はがき ──
     const KAN = '〇一二三四五六七八九';
@@ -451,7 +468,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       const from = $<HTMLInputElement>('opt-from').checked
         ? `<div class="v from" style="left:14mm;">${esc(SENDER.address)}</div><div class="v from" style="left:8mm;font-size:4.6mm;font-weight:700;">${esc(SENDER.name)}</div><div class="from-zip">〒${SENDER.zip}</div>`
         : '';
-      return `<div class="card-wrap"><div class="card"><div class="card__in">${zipHtml}${addrHtml}${namesHtml}${from}</div></div></div>`;
+      return `<div class="card-wrap"><div class="card f-${$<HTMLSelectElement>('opt-font').value}"><div class="card__in">${zipHtml}${addrHtml}${namesHtml}${from}</div></div></div>`;
     }
     function renderCards() {
       const cards = $('cards');
@@ -467,25 +484,30 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       window.print();
     });
 
-    // ── CSV（宛名ソフトなどで使うとき） ──
+    // ── CSV（筆まめに読み込む形） ──
+    // 氏名（姓と名のあいだは全角の空白）、連名1・連名2…（同じ姓の方は名だけ、違う姓の方は氏名）、郵便番号、住所1、住所2（建物名等）、メモ。
+    // 敬称は付けない（筆まめの側で付ける）。会社・団体は会社名を入れず、つながっている方の名前だけ（だれもいなければ氏名に会社名）。
     $('csv').addEventListener('click', () => {
       const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
-      const max = Math.max(1, ...targets().map((e) => e.columns.length));
-      const head = ['郵便番号', '住所', '建物名等', '世帯・会社名', '種類', ...Array.from({ length: max }, (_, i) => `宛名${i + 1}`), '印'];
-      const lines = targets().map((e) => [
-        e.house.zip ? `${e.house.zip.slice(0, 3)}-${e.house.zip.slice(3)}` : '', e.house.address, e.house.building, e.house.name, e.company ? '会社・団体' : '世帯',
-        ...Array.from({ length: max }, (_, i) => {
-          const c = e.columns[i];
-          return c ? `${c.head ? `${c.head}　` : ''}${c.tail}${c.sama ? ` ${c.sama}` : ''}` : '';
-        }),
-        e.flags.map((f) => f.text).join('／'),
-      ]);
+      const full = (p: Person) => `${p.sei}　${p.mei}`.trim();
+      const rows = targets().map((e) => {
+        const [first, ...rest] = e.members;
+        const name = first ? full(first) : e.house.name;
+        const renmei = rest.map((p) => (norm(p.sei) === norm(first.sei) ? p.mei : full(p)));
+        const memo = [e.house.name + (e.company ? '（会社・団体）' : ''), ...e.flags.map((f) => f.text)].join('／');
+        return { name, renmei, zip: e.house.zip ? `${e.house.zip.slice(0, 3)}-${e.house.zip.slice(3)}` : '', address: e.house.address, building: e.house.building, memo };
+      });
+      const max = Math.max(1, ...rows.map((r) => r.renmei.length));
+      const head = ['氏名', ...Array.from({ length: max }, (_, i) => `連名${i + 1}`), '郵便番号', '住所1', '住所2', 'メモ'];
+      const lines = rows.map((r) => [r.name, ...Array.from({ length: max }, (_, i) => r.renmei[i] ?? ''), r.zip, r.address, r.building, r.memo]);
       const csv = '\ufeff' + [head, ...lines].map((r) => r.map(q).join(',')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = `年賀状宛名_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `nenga_fudemame_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.append(a);
       a.click();
-      URL.revokeObjectURL(a.href);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     });
   </script>
 </body>
