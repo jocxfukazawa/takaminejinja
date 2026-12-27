@@ -25,6 +25,12 @@
  *       この行の「世帯の住所を更新」にチェックを入れて押し直すと、その世帯の住所などを書き換える（世帯の全員の住所が変わる）。
  *   - 生年月日：「生年月日」が空で、元号・年・月・日が入っていれば、そこから読み、「生年月日」にも書き戻す（紙の申込書の分）。
  *   - 生年月日が分からない方は、名前と住所で探す（同じ名前の方が、同じ住所の世帯に1人だけいれば、その方を使う）。
+ *   - 姓が変わった方（結婚など）：姓は違うが、名・生年月日（・性別）が同じ方が個人の表にいれば、何も作らずに止めて知らせる。
+ *       同じ方なら、予約受付の行の「姓・世帯の変更として登録」にチェックを入れて押し直す。
+ *       → その方の個人の姓・ふりがなを書き換え（前の姓は個人の「旧姓」に残す）、今回の住所の世帯（なければ作る）につなぎ替える。
+ *         元の世帯（ご実家など）の住所や、ほかの方は変えない。
+ *       既存個人IDが入っている行（紙の申込書で旧姓の方を選んだときなど）にチェックを入れても同じ。姓が同じなら、世帯だけ移す（一人だけ家を出た方）。
+ *       別人なら「同姓同名の別人として登録」にチェックを入れて押し直す（新しく作る）。
  *   - 名前だけ同じ方（生年月日が違う・空）が個人の表にいれば、何も作らずに止めて知らせる。
  *       同じ方なら、既存個人IDを手で入れる（または IDチェック）。
  *       別人だと確かめたときは、予約受付の行の「同姓同名の別人として登録」にチェックを入れて、もう一度押す
@@ -58,6 +64,8 @@ const R = {
   allow: '同姓同名の別人として登録',
   // 転居：チェックを入れて押すと、その方の世帯の住所・建物名等・郵便番号・電話番号を、この行の内容に書き換える（チェックボックス）
   updateAddr: '世帯の住所を更新',
+  // 結婚などで姓・世帯が変わった方：チェックを入れて押すと、その方の姓を書き換え、今回の住所の世帯に移す（チェックボックス）
+  renamed: '姓・世帯の変更として登録',
   // 紙の申込書から入れるときの生年月日（和暦）。「生年月日」が空なら、ここから読む
   era: '元号', y: '年', m: '月', d: '日',
 };
@@ -66,6 +74,8 @@ const P = {
   sei: '姓', mei: '名', seiKana: '姓（ふりがな）', meiKana: '名（ふりがな）',
   gender: '性別', birth: '生年月日', era: '元号', y: '年', m: '月', d: '日',
   tel: '電話番号', house: '世帯ID',
+  // 姓が変わったときに、前の姓を残す項目（1行テキスト）。なくても動く
+  oldSei: '旧姓',
 };
 // 世帯・会社の項目
 const H = {
@@ -271,6 +281,8 @@ const personKey = (sei, mei, birth) => `${norm(sei)}${norm(mei)}|${birth ?? ''}`
 const personIndex = new Map();
 /** 名前だけの索引（名前だけ同じ方を見つけて止めるため） */
 const nameIndex = new Map();
+/** 名と生年月日の索引（姓が変わった方を見つけるため） */
+const meiBirthIndex = new Map();
 for (const p of pAll.records) {
   const nk = `${norm(p.getCellValueAsString(P.sei))}${norm(p.getCellValueAsString(P.mei))}`;
   if (nk) nameIndex.set(nk, [...(nameIndex.get(nk) ?? []), p]);
@@ -280,6 +292,8 @@ for (const p of pAll.records) {
   if (!b || companyOnly(p)) continue;
   const k = personKey(p.getCellValueAsString(P.sei), p.getCellValueAsString(P.mei), b);
   personIndex.set(k, [...(personIndex.get(k) ?? []), p]);
+  const mk = `${norm(p.getCellValueAsString(P.mei))}|${b}`;
+  if (norm(p.getCellValueAsString(P.mei))) meiBirthIndex.set(mk, [...(meiBirthIndex.get(mk) ?? []), p]);
 }
 /** 名前だけ同じ方の説明（ID・生年月日・世帯） */
 const describe = (p) => {
@@ -289,6 +303,15 @@ const describe = (p) => {
   return `${idOf(p) || p.id}（生年月日 ${b ?? '空'}${h ? `、世帯 ${h}` : ''}）`;
 };
 const allowed = (r) => hasR('allow') && !!r.getCellValue(R.allow);
+/** 「姓・世帯の変更として登録」にチェックがある行 */
+const renamedRow = (r) => hasR('renamed') && !!r.getCellValue(R.renamed);
+/** 性別が食い違っていないか（どちらかが空なら食い違いとしない） */
+const genderOf = (v) => (/男/.test(v) ? '男' : /女/.test(v) ? '女' : '');
+const sameGender = (p, r) => {
+  const a = genderOf(hasP('gender') ? p.getCellValueAsString(P.gender) : '');
+  const b = genderOf(str(r, hasR('gender') ? R.gender : null));
+  return !a || !b || a === b;
+};
 /** 名前だけ同じ方がいて、別人のチェックもないので止める理由 */
 const blocks = [];
 
@@ -343,6 +366,14 @@ for (const [addr, members] of byAddr) {
   // 個人：既存個人IDが空の方は、同じ名前・生年月日の方を探す
   const people = members.map((r) => {
     const pid = str(r, R.personId);
+    if (pid && renamedRow(r)) {
+      // 既存個人IDの方（旧姓で選んだ方など）を、姓・世帯の変更として扱う
+      const rec = personFromRow(r);
+      const [sei, mei] = splitName(str(r, R.name));
+      const rb0 = rowBirth(r);
+      if (!rec) problems.push(`${str(r, R.name)}：既存個人ID「${pid}」の方を、個人の表で1人に決められませんでした。既存個人IDを確かめてください。`);
+      return { r, sei, mei, birth: rb0.key, birthFromParts: rb0.fromParts, found: rec, rename: !!rec, skip: !rec };
+    }
     if (pid) {
       const rb0 = rowBirth(r);
       const rec = personFromRow(r);
@@ -369,6 +400,29 @@ for (const [addr, members] of byAddr) {
       }
     }
     if (found.length > 1) problems.push(`${sei}　${mei}：同じ名前・生年月日の方が個人の表に${found.length}人います。既存個人IDを手で入れてください。`);
+    // 姓が変わった方（結婚など）：姓は違うが、名・生年月日・性別が同じ方
+    let rename = false;
+    if (!found.length && birth && !allowed(r)) {
+      const moved = (meiBirthIndex.get(`${norm(mei)}|${birth}`) ?? [])
+        .filter((x) => norm(x.getCellValueAsString(P.sei)) !== norm(sei) && !companyOnly(x) && sameGender(x, r));
+      if (moved.length && !renamedRow(r)) {
+        blocks.push(`${sei}　${mei}：姓が変わった方（結婚など）かもしれません。名・生年月日が同じ方が個人の表にいます → ${moved.map(describe).join('、')}`);
+        return { r, sei, mei, birth, birthFromParts: rb.fromParts, found: null, skip: true };
+      }
+      if (moved.length === 1) {
+        found = moved;
+        rename = true;
+        log(`${sei}　${mei}：姓・世帯の変更として、${idOf(moved[0])} の方を使います`);
+      } else if (moved.length > 1) {
+        problems.push(`${sei}　${mei}：名・生年月日が同じ方が個人の表に${moved.length}人います（${moved.map(describe).join('、')}）。その方の ID を「既存個人ID」に入れてから、もう一度押してください。`);
+        return { r, sei, mei, birth, birthFromParts: rb.fromParts, found: null, skip: true };
+      }
+    }
+    if (renamedRow(r) && !rename && !found.length) {
+      problems.push(`${sei}　${mei}：「${R.renamed}」にチェックがありますが、名・生年月日が同じ方が個人の表に見つかりません。前の姓の方の ID を「既存個人ID」に入れてから、もう一度押してください。`);
+      return { r, sei, mei, birth, birthFromParts: rb.fromParts, found: null, skip: true };
+    }
+    if (rename) return { r, sei, mei, birth, birthFromParts: rb.fromParts, found: found[0], rename: true };
     if (!found.length) {
       const same = nameIndex.get(`${norm(sei)}${norm(mei)}`) ?? [];
       if (same.length && !allowed(r)) {
@@ -387,6 +441,8 @@ for (const [addr, members] of byAddr) {
   // 世帯：1) 既存世帯IDが入っている方  2) 見つかった個人の世帯  3) 同じ住所の世帯  4) 新しく作る
   let houseRec = null;
   for (const r of members) {
+    // 姓・世帯の変更の方の行に入っている世帯は、元の世帯（ご実家など）なので使わない
+    if (people.find((p) => p.r === r)?.rename) continue;
     const pr = people.find((p) => p.r === r)?.existingRec ?? null;
     const h = houseFromRow(r, pr);
     if (h) { houseRec = h; break; }
@@ -394,7 +450,7 @@ for (const [addr, members] of byAddr) {
   }
   if (!houseRec) {
     // 見つかった個人の世帯（会社・団体の行は使わない）
-    const linked = people.map((p) => p.found?.getCellValue(P.house)?.[0]).find((l) => l && !isCompany(hAll.getRecord(l.id)));
+    const linked = people.filter((p) => !p.rename).map((p) => p.found?.getCellValue(P.house)?.[0]).find((l) => l && !isCompany(hAll.getRecord(l.id)));
     if (linked) houseRec = hAll.getRecord(linked.id);
   }
   let houseNew = null;
@@ -441,6 +497,11 @@ for (const [addr, members] of byAddr) {
 
   for (const p of people) {
     if (p.existing || p.skip) { plan.push({ row: p.r, houseRec, houseNew, keepPerson: true, personRec: p.existingRec ?? undefined }); continue; }
+    if (p.found && p.rename) {
+      const [seiKana] = splitName(str(p.r, hasR('kana') ? R.kana : null));
+      plan.push({ row: p.r, houseRec, houseNew, personRec: p.found, rename: { sei: p.sei, seiKana } });
+      continue;
+    }
     if (p.found) { plan.push({ row: p.r, houseRec, houseNew, personRec: p.found }); continue; }
     if (!p.sei) { problems.push('名前が空の行があります。'); continue; }
     if (noHouse) { problems.push(`${p.sei}　${p.mei}：個人の表に見つからず、住所も空なので、作れません。住所を入れるか、既存世帯ID を入れてから、もう一度押してください。`); continue; }
@@ -506,7 +567,7 @@ const fullAddr = (a, b) => [a, b].map((v) => String(v ?? '').trim()).filter(Bool
 if (!blocks.length) {
   const seen = new Set();
   for (const x of plan) {
-    if (!x.row || !str(x.row, R.address)) continue;
+    if (!x.row || !str(x.row, R.address) || x.rename) continue;
     const h = x.keepPerson ? houseFromRow(x.row, x.personRec ?? null)
       : x.personRec ? ownHouseOf(x.personRec) : null;
     if (!h || isCompany(h) || seen.has(h.id) || sameAddress(h, x.row)) continue;
@@ -524,7 +585,7 @@ if (!blocks.length) {
       problems.push(`${str(x.row, R.name)}：世帯の住所と今回の住所が違います（転居かもしれません）\n`
         + `　世帯の表（${idOf(h)}）：${from}\n　今回：${to}\n`
         + `　→ 家族ごとの転居なら、この行の「${R.updateAddr}」にチェックを入れて、もう一度押してください（その世帯の全員の住所が変わります）。`
-        + '一人だけ家を出た場合は、住所を変えずに、新しい世帯を作ってその方だけ移してください。'
+        + `結婚などで一人だけ家を出た場合は、「${R.updateAddr}」ではなく「${R.renamed}」にチェックを入れて、もう一度押してください（その方だけ今回の住所の世帯に移し、姓が変わっていれば書き換えます）。`
         + (hasR('updateAddr') ? '' : `（予約受付の表に「${R.updateAddr}」のチェックボックスの項目を作ってください）`));
     }
   }
@@ -534,8 +595,12 @@ if (!blocks.length) {
 for (const x of blocks.length ? [] : plan) {
   const who = x.row ? str(x.row, R.name) : x.label;
   const own = x.personRec ? ownHouseOf(x.personRec) : null;
-  const h = own ? `その方の世帯 ${idOf(own)}` : x.houseRec ? `既存の世帯 ${idOf(x.houseRec) || `（ID が空：${x.houseRec.id}）`}` : `新しい世帯を作る（${x.houseNew?.[H.name] ?? '名前なし'}）`;
-  const p = x.keepPerson ? '個人はそのまま' : x.personRec ? `既存の個人 ${idOf(x.personRec)} を使う` : '新しい個人を作る';
+  const h = own && !x.rename ? `その方の世帯 ${idOf(own)}` : x.houseRec ? `既存の世帯 ${idOf(x.houseRec) || `（ID が空：${x.houseRec.id}）`}` : `新しい世帯を作る（${x.houseNew?.[H.name] ?? '名前なし'}）`;
+  const oldHouse = x.rename ? ownHouseOf(x.personRec) : null;
+  const p = x.rename
+    ? `既存の個人 ${idOf(x.personRec)} を使い、${norm(x.personRec.getCellValueAsString(P.sei)) !== norm(x.rename.sei) ? `姓を「${x.personRec.getCellValueAsString(P.sei)}」から「${x.rename.sei}」に書き換え、` : ''}`
+      + `${oldHouse ? `元の世帯 ${idOf(oldHouse)} から` : ''}次の世帯に移す`
+    : x.keepPerson ? '個人はそのまま' : x.personRec ? `既存の個人 ${idOf(x.personRec)} を使う` : '新しい個人を作る';
   log(`${who}：${p}／${h}`);
 }
 if (blocks.length) {
@@ -543,7 +608,9 @@ if (blocks.length) {
   for (const m of blocks) log(`⛔ ${m}`);
   for (const m of problems) log(`⚠ ${m}`);
   log('');
-  log('名前が同じ方が個人の表にいるので、何も作りませんでした。次のどれかをして、もう一度押してください。');
+  log('名前が同じ方（または姓が変わった方かもしれない方）が個人の表にいるので、何も作りませんでした。次のどれかをして、もう一度押してください。');
+  log(`・結婚などで姓が変わった同じ方なら：この行の「${R.renamed}」にチェックを入れる`
+    + (hasR('renamed') ? '' : `（予約受付の表に「${R.renamed}」のチェックボックスの項目を作ってください）`));
   log('・同じ方なら：その方の ID を「既存個人ID」に入れる');
   log('・父・母が同じ方なら：その方の世帯の ID を、お子さまの行の「既存世帯ID」に入れる（その世帯の父・母は作りません）');
   log(`・別人だと確かめたら：この行の「${R.allow}」にチェックを入れる`
@@ -569,6 +636,29 @@ if (blocks.length) {
     if (x.personNew) {
       if (x.houseId) x.personNew[P.house] = [{ id: x.houseId }];
       x.personId = await person.createRecordAsync(x.personNew);
+    } else if (x.personRec && x.rename) {
+      // 姓・世帯の変更：姓とふりがなを書き換え（前の姓は「旧姓」に残す）、元の世帯から今回の世帯につなぎ替える。会社・団体のつながりは残す
+      x.personId = x.personRec.id;
+      const fields = {};
+      const oldSei = x.personRec.getCellValueAsString(P.sei).trim();
+      if (norm(oldSei) !== norm(x.rename.sei)) {
+        fields[P.sei] = x.rename.sei;
+        if (hasP('seiKana') && x.rename.seiKana) fields[P.seiKana] = x.rename.seiKana;
+        if (hasP('oldSei') && writable(person, P.oldSei)) {
+          const kept = x.personRec.getCellValueAsString(P.oldSei).trim();
+          fields[P.oldSei] = kept.split(/[・、,\s]+/).includes(oldSei) ? kept : [kept, oldSei].filter(Boolean).join('・');
+        } else {
+          log(`（個人の表に「${P.oldSei}」の項目がないので、前の姓「${oldSei}」は残していません）`);
+        }
+      }
+      const oldHouse = ownHouseOf(x.personRec);
+      if (x.houseId) {
+        const keep = (x.personRec.getCellValue(P.house) ?? []).filter((l) => isCompany(hAll.getRecord(l.id))).map((l) => ({ id: l.id }));
+        fields[P.house] = [{ id: x.houseId }, ...keep.filter((l) => l.id !== x.houseId)];
+      }
+      if (Object.keys(fields).length) await person.updateRecordAsync(x.personRec.id, fields);
+      log(`${str(x.row, R.name)}：${fields[P.sei] ? `姓を「${oldSei}」から「${x.rename.sei}」に書き換え、` : ''}`
+        + `${oldHouse && oldHouse.id !== x.houseId ? `元の世帯 ${idOf(oldHouse)} から移しました（元の世帯の住所・ほかの方はそのまま）` : '世帯につなぎました'}`);
     } else if (x.personRec) {
       x.personId = x.personRec.id;
       // 見つかった方には、その方自身の世帯を書き戻す（なければ、この予約の世帯につなぐ）。
@@ -587,7 +677,7 @@ if (blocks.length) {
     log(`世帯 ${idOf(u.house)} の住所を書き換えました：${u.from} → ${u.to}`);
   }
   // 作ったり書き換えたりしたときだけ、個人・世帯の表を読み直す（作った方の ID を読むため。次の組でも使う）
-  const changed = madeHouse.size > 0 || plan.some((x) => x.personNew || (x.personRec && x.houseId && !x.personRec.getCellValue(P.house)?.length)) || houseUpdates.size > 0;
+  const changed = madeHouse.size > 0 || plan.some((x) => x.rename) || plan.some((x) => x.personNew || (x.personRec && x.houseId && !x.personRec.getCellValue(P.house)?.length)) || houseUpdates.size > 0;
   if (changed) {
     cache.person = await query(person);
     cache.house = await query(house);
@@ -600,11 +690,13 @@ if (blocks.length) {
     const f = {};
     const pName = x.personId ? idOf(pNow.getRecord(x.personId)) : '';
     const hName = x.houseId ? idOf(hNow.getRecord(x.houseId)) : '';
-    if (pName && !str(x.row, R.personId)) f[R.personId] = pName;
+    if (pName && (!str(x.row, R.personId) || (x.rename && str(x.row, R.personId) !== pName))) f[R.personId] = pName;
+    // 姓・世帯の変更が終わったら、チェックを外す
+    if (x.rename && hasR('renamed') && x.row.getCellValue(R.renamed)) f[R.renamed] = false;
     if (birthBack.has(x.row.id)) f[R.birth] = birthBack.get(x.row.id);
     // 住所を書き換えたら、チェックを外しておく（次に押したときにまた書き換えないように）
     if (houseUpdates.size && hasR('updateAddr') && x.row.getCellValue(R.updateAddr)) f[R.updateAddr] = false;
-    if (hName && !str(x.row, R.houseId)) f[R.houseId] = hName;
+    if (hName && (!str(x.row, R.houseId) || (x.rename && str(x.row, R.houseId) !== hName))) f[R.houseId] = hName;
     // 台帳へは、名前ではなくレコードIDでつなぐ（同じ名前の世帯・個人があっても取り違えないように）
     if (hasR('personRec') && x.personId && str(x.row, R.personRec) !== x.personId) f[R.personRec] = x.personId;
     if (hasR('houseRec') && x.houseId && str(x.row, R.houseRec) !== x.houseId) f[R.houseRec] = x.houseId;
