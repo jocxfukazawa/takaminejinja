@@ -106,9 +106,9 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
 
   <h2 class="p-reserve__heading">ご祈祷を受けられる方</h2>
   {paper ? (
-  <p class="p-reserve__help">申込書1枚ごとに、お一人ずつ入れてください。ご家族の分は「＋ 一緒にご祈祷を受ける方を追加」で増やせます（{MAX_PERSONS}名まで）。姓とふりがな（せい）は1人目と同じものが入ります。<br />七五三詣・初宮詣は、お子さまのお名前を入れ、父母のお名前はご祈願を選ぶと出る欄に入れてください。</p>
+  <p class="p-reserve__help">申込書1枚ごとに、お一人ずつ入れてください。一緒に来られた方の分は「＋ 一緒にご祈祷を受ける方を追加」で増やせます（{MAX_PERSONS}名まで）。1人目と住所が違う方は、その方の欄の「1人目（代表の方）と住所が違う」にチェックを入れて、住所を入れてください。姓とふりがな（せい）は1人目と同じものが入ります。<br />七五三詣・初宮詣は、お子さまのお名前を入れ、父母のお名前はご祈願を選ぶと出る欄に入れてください。</p>
   ) : (<>
-  <p class="p-reserve__help">ご家族などでご一緒にご祈祷を受けられる場合は、下の「＋ 一緒にご祈祷を受ける方を追加」から、お一人ずつご入力ください（{MAX_PERSONS}名まで）。ご祈願内容は、お一人ずつ（複数でも）お選びいただけます。<br />ご祈祷料は、ご祈願1件につき5千円以上（初宮詣は8千円以上）でお心持ちをお納めいただいております。</p>
+  <p class="p-reserve__help">ご家族・ご友人などでご一緒にご祈祷を受けられる場合は、下の「＋ 一緒にご祈祷を受ける方を追加」から、お一人ずつご入力ください（{MAX_PERSONS}名まで）。<strong>代表の方とご住所が違う方</strong>は、その方の欄の「1人目（代表の方）と住所が違う」にチェックを入れて、その方のご住所をご入力ください。ご祈願内容は、お一人ずつ（複数でも）お選びいただけます。<br />ご祈祷料は、ご祈願1件につき5千円以上（初宮詣は8千円以上）でお心持ちをお納めいただいております。</p>
   <p class="p-reserve__notice">ここには、<strong>ご祈祷を受けるご本人</strong>のお名前・生年月日をご入力ください。<br /><strong>七五三詣・初宮詣は、お子さまのお名前</strong>です（父母のお名前は、ご祈願内容を選ぶと出る欄にご入力いただきます）。</p>
   </>)}
 
@@ -245,6 +245,24 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
           <textarea id="p__i__-car" name="p__i__-car" rows="2" maxlength="500" data-required placeholder={'トヨタ　プリウス\n姫路300 あ 11-11'}></textarea>
         </div>
       </div>
+      <!-- 2人目からの方：代表の方（1人目）と住所が違うときだけ、その方の住所・電話番号を入れる -->
+      <div class="p-contact-form__row" data-own-row hidden>
+        <div class="p-contact-form__label">ご住所</div>
+        <div class="p-contact-form__field">
+          <label class="p-reserve__own-check"><input type="checkbox" name="p__i__-own" value="1" data-own-toggle /> 1人目（代表の方）と住所が違う</label>
+          <div class="p-reserve__own" data-own hidden>
+            <label><span>郵便番号</span><input name="p__i__-zip" type="text" inputmode="numeric" maxlength="8" placeholder="6781234" class="p-reserve__short" data-own-zip /></label>
+            <p class="p-reserve__help" data-own-zip-status aria-live="polite">郵便番号を入れると、住所が自動で入ります。</p>
+            <div class="p-reserve__candidates" data-own-zip-candidates hidden></div>
+            <label><span>住所<span class="p-required">必須</span></span><input name="p__i__-address" type="text" maxlength="300" data-required data-own-address /></label>
+            <label><span>建物名等</span><input name="p__i__-building" type="text" maxlength="200" /></label>
+            <label><span>電話番号{!paper && <span class="p-required">必須</span>}</span><input name="p__i__-tel" type="tel" maxlength="15" class="p-reserve__short" data-required={!paper ? '' : undefined} /></label>
+          </div>
+          <p class="p-reserve__help">{paper
+            ? '1人目と住所が違う方は、チェックを入れて、その方の住所を入れてください（その方の世帯として登録されます）。'
+            : 'ご友人や、別にお住まいのご家族などは、チェックを入れて、その方のご住所・お電話番号をご入力ください。ご予約のご連絡は、代表の方にいたします。'}</p>
+        </div>
+      </div>
       {paper && (
       <div class="p-contact-form__row">
         <div class="p-contact-form__label"><label for="p__i__-fee">初穂料</label></div>
@@ -257,7 +275,7 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     </fieldset>
   </template>
 
-  <h2 class="p-reserve__heading">{paper ? '住所・連絡先（ご家族で共通）' : 'ご連絡先'}</h2>
+  <h2 class="p-reserve__heading">{paper ? '住所・連絡先（1人目の方）' : 'ご連絡先（代表の方）'}</h2>
   {!paper && <p class="p-reserve__help">お子さまのご祈祷の場合は、保護者の方のお電話番号・メールアドレスをご入力ください。</p>}
 
   <div class="p-contact-form__row">
@@ -501,9 +519,18 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     cards.forEach((card, n) => {
       card.querySelector('[data-person-label]')!.textContent = `ご祈祷を受ける方（${n + 1}人目）`;
       card.querySelector<HTMLElement>('[data-remove]')!.hidden = n === 0;
+      // 1人目は「ご連絡先」の住所を使うので、住所の欄は2人目からだけ出す
+      card.querySelector<HTMLElement>('[data-own-row]')!.hidden = n === 0;
+      if (n === 0) setOwn(card, false);
     });
     addPerson.hidden = cards.length >= MAX_PERSONS;
   };
+
+  /** その方の住所の欄（1人目と住所が違うとき）を出し入れする */
+  function setOwn(card: HTMLElement, on: boolean) {
+    card.querySelector<HTMLInputElement>('[data-own-toggle]')!.checked = on;
+    card.querySelector<HTMLElement>('[data-own]')!.hidden = !on;
+  }
 
   const createPerson = () => {
     const i = nextIndex++;
@@ -522,6 +549,13 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     card.addEventListener('change', (e) => {
       if ((e.target as HTMLInputElement).matches('input[name$="-birthday"], input[name$="-gender"]')) showFortune(card);
     });
+    card.querySelector('[data-own-toggle]')!.addEventListener('change', (e) => setOwn(card, (e.target as HTMLInputElement).checked));
+    const ownZip = { filled: '' };
+    const ownZipInput = card.querySelector<HTMLInputElement>('[data-own-zip]')!;
+    ownZipInput.addEventListener('input', () =>
+      lookupAddress(ownZipInput, card.querySelector<HTMLInputElement>('[data-own-address]')!,
+        card.querySelector<HTMLElement>('[data-own-zip-status]')!, card.querySelector<HTMLElement>('[data-own-zip-candidates]')!, ownZip),
+    );
     card.querySelector('[data-remove]')!.addEventListener('click', () => {
       card.remove();
       renumber();
@@ -600,31 +634,30 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
   const zipCandidates = document.getElementById('js-zip-candidates')!;
   const ZIP_HELP = zipStatus.textContent!;
   const zipFiles = new Map<string, Promise<Record<string, string[]>>>();
-  /** 最後に自動で入れた住所（その後ろに書き足された番地は残す） */
-  let autoFilled = '';
+  /** 自動で入れた住所（その後ろに書き足された番地は残す）。ご連絡先の欄の分 */
+  const mainZip = { filled: '' };
+  const ZIP_HELP_TEXT = '郵便番号を入れると、住所が自動で入ります。';
 
-  const zipDigits = () =>
-    zip.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\D/g, '');
-
-  const applyAddress = (value: string) => {
-    const rest = autoFilled && address.value.startsWith(autoFilled) ? address.value.slice(autoFilled.length) : '';
-    address.value = value + rest;
-    autoFilled = value;
-    address.classList.remove('is-invalid');
-    zipCandidates.hidden = true;
-    zipStatus.textContent = rest ? '住所を入れ直しました。' : '住所を入れました。続けて番地などをご入力ください。';
-    if (!rest) {
-      address.focus();
-      address.setSelectionRange(address.value.length, address.value.length);
-    }
-  };
-
-  const lookupAddress = async () => {
+  /** 郵便番号から住所を探して入れる（ご連絡先の欄と、住所が違う方の欄で使う） */
+  async function lookupAddress(zipEl: HTMLInputElement, addrEl: HTMLInputElement, statusEl: HTMLElement, candEl: HTMLElement, state: { filled: string }) {
+    const zipDigits = () => zipEl.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\D/g, '');
+    const apply = (value: string) => {
+      const rest = state.filled && addrEl.value.startsWith(state.filled) ? addrEl.value.slice(state.filled.length) : '';
+      addrEl.value = value + rest;
+      state.filled = value;
+      addrEl.classList.remove('is-invalid');
+      candEl.hidden = true;
+      statusEl.textContent = rest ? '住所を入れ直しました。' : '住所を入れました。続けて番地などをご入力ください。';
+      if (!rest) {
+        addrEl.focus();
+        addrEl.setSelectionRange(addrEl.value.length, addrEl.value.length);
+      }
+    };
     const code = zipDigits();
-    zipCandidates.hidden = true;
-    zipCandidates.innerHTML = '';
+    candEl.hidden = true;
+    candEl.innerHTML = '';
     if (code.length !== 7) {
-      zipStatus.textContent = ZIP_HELP;
+      statusEl.textContent = ZIP_HELP_TEXT;
       return;
     }
     const prefix = code.slice(0, 3);
@@ -636,35 +669,35 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
       data = await zipFiles.get(prefix)!;
     } catch {
       zipFiles.delete(prefix);
-      zipStatus.textContent = '住所を読み込めませんでした。住所欄に直接ご入力ください。';
+      statusEl.textContent = '住所を読み込めませんでした。住所欄に直接ご入力ください。';
       return;
     }
     if (zipDigits() !== code) return; // 読み込みの間に番号が変わった
     const found = data[code] ?? [];
     if (!found.length) {
-      zipStatus.textContent = 'この郵便番号の住所が見つかりませんでした。住所欄に直接ご入力ください。';
+      statusEl.textContent = 'この郵便番号の住所が見つかりませんでした。住所欄に直接ご入力ください。';
       return;
     }
     // 住所欄が空か、前に自動で入れたものなら、そのまま入れる。手で書いた住所は勝手に書き換えない
-    const free = !address.value.trim() || (autoFilled !== '' && address.value.startsWith(autoFilled));
+    const free = !addrEl.value.trim() || (state.filled !== '' && addrEl.value.startsWith(state.filled));
     if (found.length === 1 && free) {
-      applyAddress(found[0]);
+      apply(found[0]);
       return;
     }
-    zipStatus.textContent = found.length > 1
+    statusEl.textContent = found.length > 1
       ? 'この郵便番号には複数の地域があります。あてはまるものを選んでください。'
       : '住所欄に入れる場合は、下の住所を押してください。';
     for (const value of found) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = value;
-      b.addEventListener('click', () => applyAddress(value));
-      zipCandidates.appendChild(b);
+      b.addEventListener('click', () => apply(value));
+      candEl.appendChild(b);
     }
-    zipCandidates.hidden = false;
-  };
+    candEl.hidden = false;
+  }
 
-  zip.addEventListener('input', lookupAddress);
+  zip.addEventListener('input', () => lookupAddress(zip, address, zipStatus, zipCandidates, mainZip));
 
   // ── 当日受付の初穂料：ご祈願内容から目安を出し、その金額以上で入力できるようにする ──
   const initFee = () => {
@@ -806,9 +839,19 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     zip.value = h.zip; address.value = h.address;
     form.querySelector<HTMLInputElement>('#building')!.value = h.building;
     if (tel) form.querySelector<HTMLInputElement>('#tel')!.value = tel;
-    autoFilled = '';
+    mainZip.filled = '';
     zipCandidates.hidden = true;
     zipStatus.textContent = '選んだ方の世帯の住所を入れました。転居されている場合は書き直してください。';
+  };
+  /** 2人目からの方：世帯の住所が1人目の住所と違えば、その方の住所の欄に入れる */
+  const fillOwn = (card: HTMLElement, p: Found) => {
+    const h = p.house && !p.house.company ? p.house : null;
+    if (!h || !h.address || h.address === address.value.trim()) return;
+    setOwn(card, true);
+    const pre = prefixOf(card);
+    const set = (k: string, v: string) => ((form.elements.namedItem(`${pre}-${k}`) as HTMLInputElement).value = v);
+    set('zip', h.zip); set('address', h.address); set('building', h.building); set('tel', h.tel || p.tel || '');
+    card.querySelector<HTMLElement>('[data-own-zip-status]')!.textContent = '選んだ方の世帯の住所を入れました（1人目と違う住所です）。転居されている場合は書き直してください。';
   };
   /** 同じ世帯の方を出し、チェックした方の欄をまとめて作る */
   const showFamily = async (card: HTMLElement, p: Found) => {
@@ -828,7 +871,9 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
       const chosen = [...box.querySelectorAll<HTMLInputElement>('input:checked')].map((c) => others[Number(c.value)]);
       for (const m of chosen) {
         if (persons.querySelectorAll('[data-person]').length >= MAX_PERSONS) break;
-        fillPerson(createPerson(), m);
+        const c = createPerson();
+        fillPerson(c, m);
+        fillOwn(c, m);
       }
       box.hidden = true;
       persons.querySelector<HTMLElement>('[data-person]:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -837,6 +882,7 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
   const pick = (card: HTMLElement, p: Found) => {
     fillPerson(card, p);
     if (card === persons.querySelector('[data-person]')) fillCommon(p);
+    else fillOwn(card, p);
     showFamily(card, p);
   };
   const searchTimers = new WeakMap<HTMLElement, number>();
@@ -918,6 +964,8 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
         father: v('father'), fatherKana: v('father-kana'), mother: v('mother'), motherKana: v('mother-kana'), fee: v('fee'),
         personId: card.dataset.personId ?? '', houseId: card.dataset.houseId ?? '',
         personRec: card.dataset.personRec ?? '', houseRec: card.dataset.houseRec ?? '',
+        own: !!card.querySelector<HTMLInputElement>('[data-own-toggle]')?.checked,
+        zip: v('zip'), address: v('address'), building: v('building'), tel: v('tel'),
       };
     });
     const body: Record<string, unknown> = {
@@ -971,7 +1019,7 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
         const el = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${id}`);
         if (el) el.value = '';
       }
-      autoFilled = '';
+      mainZip.filled = '';
       zipStatus.textContent = ZIP_HELP;
       zipCandidates.hidden = true;
       window.scrollTo({ top: 0, behavior: 'smooth' });
