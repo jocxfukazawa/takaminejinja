@@ -9,6 +9,8 @@
  *   - 同じ姓の方は、2人目から名だけを並べる（連名）
  *   - 会社・団体は、会社名の後にその表につながっている方の名前（だれもいなければ「御中」）
  * 送らない世帯は、一覧でチェックを外す。CSV でも出せる（宛名ソフトなどで使うとき）。
+ * 自分で付け外ししたチェックと、位置の調整は、このパソコンのブラウザに覚えておく（読み込み直しても、開き直しても残る）。
+ * 前に読み込んだときと宛名・住所が変わった世帯には「前と変わった」の印を付ける。
  * Airtable の表は読むだけで、書き換えない。
  */
 const thisYear = new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
@@ -101,6 +103,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       <label><input type="checkbox" id="opt-zipbox" /> 見本に郵便番号の枠の位置を出す</label>
       <label><input type="checkbox" id="opt-flagged" /> 印のある世帯だけを一覧に出す</label>
       <button type="button" id="all-on" disabled>全部チェック</button>
+      <button type="button" id="reset" disabled>チェックを最初に戻す</button>
       <button type="button" id="csv" disabled>CSV を保存</button>
       <button type="button" class="print" id="print" disabled>チェックした世帯を印刷</button>
     </div>
@@ -123,7 +126,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     type House = { id: string; name: string; kind: string; zip: string; address: string; building: string };
     type Entry = {
       house: House; company: boolean; members: Person[]; columns: { head: string; tail: string; sama: string }[];
-      flags: { text: string; strong?: boolean }[]; on: boolean; last: string;
+      flags: { text: string; strong?: boolean }[]; on: boolean; auto: boolean; last: string;
     };
 
     const SENDER = { zip: '678-1241', address: '兵庫県赤穂郡上郡町山野里二七四五', name: '高嶺神社' };
@@ -235,7 +238,8 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           if (members.length > 6) flags.push({ text: `${members.length}名（はがきに入るか確認）` });
           let columns = toColumns(members);
           if (company) columns = [{ head: '', tail: house.name, sama: members.length ? '' : '御中' }, ...members.map((p) => ({ head: '', tail: `${p.sei}　${p.mei}`.trim(), sama: '様' }))];
-          return { house, company, members, columns, flags, on: !!house.address && (company || members.length > 0), last: last.get(id)! };
+          const auto = !!house.address && (company || members.length > 0);
+          return { house, company, members, columns, flags, on: auto, auto, last: last.get(id)! };
         });
         // 同じ住所の世帯が2つ以上
         const byAddr = new Map<string, Entry[]>();
@@ -248,6 +252,26 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         for (const list of byAddr.values()) {
           if (list.length > 1) list.forEach((e) => e.flags.push({ text: `同じ住所が${list.length}件（${list.map((x) => x.house.name).join('・')}）` }));
         }
+        // 自分で付け外ししたチェックを戻し、前に読み込んだときと宛名・住所が変わった世帯に印を付ける
+        const choice = loadChoice();
+        const prev = load<Record<string, string>>(KEY_SNAP);
+        const snap: Record<string, string> = {};
+        let changed = 0;
+        let added = 0;
+        for (const e of entries) {
+          const id = e.house.id;
+          if (id in choice) e.on = choice[id];
+          const sig = [e.house.zip, e.house.address, e.house.building, nameText(e)].join('|');
+          snap[id] = sig;
+          if (prev && prev[id] !== undefined && prev[id] !== sig) {
+            e.flags.unshift({ text: '前と変わった' });
+            changed++;
+          } else if (prev && prev[id] === undefined) {
+            e.flags.unshift({ text: '前回はなかった' });
+            added++;
+          }
+        }
+        save(KEY_SNAP, snap);
         entries.sort((a, b) => Number(a.company) - Number(b.company) || a.house.zip.localeCompare(b.house.zip) || a.house.address.localeCompare(b.house.address));
         const notes = [
           `御祈祷・御供の記録 ${ledger.rows.length}行から、世帯 ${entries.filter((e) => !e.company).length}件・会社・団体 ${entries.filter((e) => e.company).length}件が見つかりました。`,
@@ -255,7 +279,9 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           ...(people.missing.includes('続柄') ? ['個人の表に「続柄」の項目がないので、名前は年上の順に並べています。'] : []),
           ...(people.missing.includes('死去') ? ['個人の表に「死去」の項目がないので、亡くなった方も宛名に入ります。'] : []),
           ...(people.missing.includes('印刷しない') ? ['個人の表に「印刷しない」の項目が見つからないので、その項目は見ていません。'] : []),
-          '印のある世帯を確かめ、送らない世帯のチェックを外してから印刷してください。',
+          ...(prev ? [`前に読み込んだときから、宛名・住所が変わった世帯 ${changed}件、新しく入った世帯 ${added}件（「印のある世帯だけ」で確かめられます）。`] : []),
+          ...(Object.keys(choice).length ? [`前に付け外ししたチェック ${Object.keys(choice).length}件を、そのまま戻しました。`] : []),
+          '印のある世帯を確かめ、送らない世帯のチェックを外してから印刷してください。チェックは、このパソコンに覚えておきます。',
         ];
         setStatus(notes.join('\n'));
         render();
@@ -284,26 +310,63 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       }).join('');
       $('list').hidden = !entries.length;
       const count = targets().length;
-      for (const id of ['print', 'csv', 'all-on']) $<HTMLButtonElement>(id).disabled = !entries.length;
+      for (const id of ['print', 'csv', 'all-on', 'reset']) $<HTMLButtonElement>(id).disabled = !entries.length;
       $('print').textContent = `チェックした世帯を印刷（${count}枚）`;
       renderCards();
     }
+    // ── このパソコンに覚えておくもの（自分で付け外ししたチェック、前に読み込んだ内容、位置の調整） ──
+    const KEY_CHOICE = 'nenga-choice';
+    const KEY_SNAP = 'nenga-snap';
+    const KEY_OFFSET = 'nenga-offset';
+    function load<T>(key: string): T | null {
+      try {
+        return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null;
+      } catch {
+        return null;
+      }
+    }
+    const save = (key: string, value: unknown) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        /* 覚えておけなくても、そのまま使える */
+      }
+    };
+    const loadChoice = () => load<Record<string, boolean>>(KEY_CHOICE) ?? {};
+    /** チェックを付け外しする。最初の状態と同じに戻したときは、覚えたものから消す */
+    const setOn = (list: Entry[], on: boolean) => {
+      const choice = loadChoice();
+      for (const e of list) {
+        e.on = on;
+        if (on === e.auto) delete choice[e.house.id];
+        else choice[e.house.id] = on;
+      }
+      save(KEY_CHOICE, choice);
+      render();
+    };
     const targets = () => entries.filter((e) => e.on && ($<HTMLInputElement>('opt-company').checked || !e.company));
     $('rows').addEventListener('change', (ev) => {
       const el = ev.target as HTMLInputElement;
       if (!el.dataset.i) return;
-      entries[Number(el.dataset.i)].on = el.checked;
-      render();
+      setOn([entries[Number(el.dataset.i)]], el.checked);
     });
     $('check-all').addEventListener('change', (ev) => {
-      const on = (ev.target as HTMLInputElement).checked;
-      entries.forEach((e) => (e.on = on));
+      setOn(entries, (ev.target as HTMLInputElement).checked);
+    });
+    $('all-on').addEventListener('click', () => setOn(entries, true));
+    $('reset').addEventListener('click', () => {
+      if (!confirm('自分で付け外ししたチェックを忘れて、最初の状態（住所なしなどを除いて全部チェック）に戻します。よろしいですか？')) return;
+      save(KEY_CHOICE, {});
+      entries.forEach((e) => (e.on = e.auto));
       render();
     });
-    $('all-on').addEventListener('click', () => {
-      entries.forEach((e) => (e.on = true));
-      render();
-    });
+    // 位置の調整は、プリンターに合わせた値なので覚えておく
+    const offset = load<{ dx: string; dy: string }>(KEY_OFFSET);
+    if (offset) {
+      $<HTMLInputElement>('dx').value = offset.dx;
+      $<HTMLInputElement>('dy').value = offset.dy;
+    }
+    for (const id of ['dx', 'dy']) $(id).addEventListener('input', () => save(KEY_OFFSET, { dx: $<HTMLInputElement>('dx').value, dy: $<HTMLInputElement>('dy').value }));
     for (const id of ['opt-company', 'opt-flagged']) $(id).addEventListener('change', render);
     for (const id of ['opt-from', 'opt-num', 'opt-preview', 'opt-zipbox', 'dx', 'dy']) $(id).addEventListener('input', renderCards);
 
