@@ -173,6 +173,11 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       [/^(ひ孫|曾孫|曽孫)$/, 7],
       [/^(兄|弟|姉|妹|兄弟|姉妹|.*(兄|弟|姉|妹))$/, 8],
     ];
+    /** 続柄の頭の番号（全角の数字も読む）。なければ null */
+    const relNumber = (rel: string) => {
+      const m = norm(rel).match(/^(\d+)/);
+      return m ? Number(m[1]) : null;
+    };
     const relRank = (rel: string) => {
       const r = norm(rel);
       if (!r) return 50;
@@ -181,7 +186,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     // 生年月日がない方どうしは、長・次（二）・三…で並べる
     const ORDINAL = ['長', '次二', '三', '四', '五', '六', '七', '八', '九', '十'];
     const relOrdinal = (rel: string) => {
-      const c = norm(rel)[0] ?? '';
+      const c = norm(rel).replace(/^\d+[^\p{L}]*/u, '')[0] ?? '';
       const i = ORDINAL.findIndex((o) => o.includes(c));
       return i < 0 ? 99 : i;
     };
@@ -198,9 +203,15 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       const head = list.find((p) => norm(p.sei + p.mei) === norm(houseName));
       const sei = norm(head?.sei ?? houseName.split(/[\s　]/)[0] ?? '');
       const rank = (p: Person) => {
-        if (anyRel) return p.rel ? relRank(p.rel) : p === head ? 0 : 50;
+        if (anyRel) {
+          // 続柄の頭の番号（例：「01 世帯主」「2.妻」）の順。番号のない続柄は、番号のあるものの後に
+          const num = relNumber(p.rel);
+          if (num !== null) return num;
+          return 1e6 + (p.rel ? relRank(p.rel) : p === head ? 0 : 50);
+        }
         return p === head ? -1 : norm(p.sei) === sei ? 0 : 1;
       };
+      // 同じ続柄（同じ番号）の方どうしは、年上から
       return [...list].sort((a, b) => rank(a) - rank(b) || byAge(a, b));
     };
 
