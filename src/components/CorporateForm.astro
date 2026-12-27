@@ -101,7 +101,8 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
         {CORPORATE_PRAYERS.map((p) => <label><input type="checkbox" name="prayer" value={p.name} data-extras={p.extras.join(' ')} /> {p.name}</label>)}
         <label><input type="checkbox" name="prayer" value={PRAYER_OTHER} data-extras="other" /> {PRAYER_OTHER}</label>
       </div>
-      <p class="p-reserve__help">複数のご祈願をお選びいただけます。ご祈祷料は、ご祈願1件につき5千円以上でお心持ちをお納めいただいております。</p>
+      <p class="p-reserve__help">複数のご祈願をお選びいただけます。</p>
+      <p class="p-reserve__notice">ご祈祷料（初穂料）は、ご祈願の内容によって異なりますので、お問い合わせください。下の「連絡事項」に、初穂料を知りたい旨をご記入いただいても構いません。</p>
     </div>
   </div>
   <div class="p-contact-form__row" data-extra="other" hidden>

@@ -10,6 +10,7 @@
  *
  * mode=corporate は法人・団体の予約（/reservation/corporate/）：会社・団体名と代表者名・参列人数・ご担当者を受け取り、
  *   予約受付の表に1行（代表者の行）として「仮予約」で書き込む。日時の枠は個人の予約と同じ。
+ *   初穂料は内容によって異なるので、目安の金額は出さない（予約の初穂料合計・初穂料の内訳は入れない）。
  *   会社・団体用の項目（会社・団体名など）が表になければ、その項目は入れずに書き込む（内容は「予約の詳細」にすべて入る）
  *
  * 環境変数は src/lib/airtable.ts と、Turnstile の TURNSTILE_SECRET_KEY。
@@ -544,7 +545,6 @@ async function corporate(form: FormData, env: Env, request: Request) {
     }
   }
 
-  const fee = feeSummary([{ prayerNames }]);
   let numbers: string[];
   try {
     numbers = [formatWebNo((await lastWebNumber(env)) + 1)];
@@ -577,7 +577,6 @@ async function corporate(form: FormData, env: Env, request: Request) {
     '',
     `御祈祷方法：${v.method}`,
     `初穂料について：${v.payment}`,
-    `初穂料（目安）：\n${fee.text}`,
     ...(v.receipt ? [`領収書の宛名：${v.receipt}`] : []),
     `連絡事項：${v.message}`,
   ].join('\n');
@@ -589,8 +588,6 @@ async function corporate(form: FormData, env: Env, request: Request) {
     予約番号: numbers[0],
     予約グループ: numbers[0],
     代表者: true,
-    予約の初穂料合計: fee.total,
-    初穂料の内訳: fee.text,
     [F.date]: visiting ? storedDate(v.date) : '',
     [F.time]: visiting ? v.time : '',
     ふりがな: repKana,
