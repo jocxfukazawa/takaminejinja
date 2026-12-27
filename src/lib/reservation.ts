@@ -53,12 +53,13 @@ export const PAPER_PRAYERS = [...PRAYERS, ...PAPER_ONLY_PRAYERS];
 
 /**
  * 法人・団体の予約フォーム（/reservation/corporate/）で選べるご祈願（最後に「その他」が付く）。
- * 「交通安全（社用車）」は Airtable の「御祈祷内容」に選択肢がなければ、書き込んだときに作られる
+ * 交通安全は、個人の予約と同じ「交通安全（新車祓）」「交通安全（その他）」
  */
 export const CORPORATE_PRAYERS: { name: string; extras: Extra[] }[] = [
   { name: '事業安全', extras: [] },
   { name: '商売繁盛', extras: [] },
-  { name: '交通安全（社用車）', extras: ['car'] },
+  { name: '交通安全（新車祓）', extras: ['car'] },
+  { name: '交通安全（その他）', extras: [] },
   { name: '合格祈願', extras: [] },
   { name: '年頭祈願', extras: [] },
   { name: '焚き上げ祭', extras: [] },

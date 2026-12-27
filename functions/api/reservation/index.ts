@@ -464,7 +464,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
 
 /** 法人・団体の予約で、表になければ入れずに書き込む項目（予約受付の表に足していただく項目） */
-const CORPORATE_FIELDS = ['会社・団体名', '会社・団体名（ふりがな）', '代表者の肩書き', '住所（ふりがな）', 'ご担当者', '当日の連絡先', '参列人数', '領収書の宛名'];
+const CORPORATE_FIELDS = ['会社・団体名', '会社・団体名（ふりがな）', '代表者の肩書き', 'ご担当者', '当日の連絡先', '参列人数', '領収書の宛名'];
 
 /** 法人・団体の予約（mode=corporate）。Turnstile の確認は済んでいる */
 async function corporate(form: FormData, env: Env, request: Request) {
@@ -481,7 +481,6 @@ async function corporate(form: FormData, env: Env, request: Request) {
     car: cleanMultiline(form.get('car')),
     zip: digits(form.get('zip')),
     address: cleanMultiline(form.get('address')),
-    addressKana: clean(form.get('address-kana')),
     building: clean(form.get('building')),
     tel: digits(form.get('tel')),
     contact: clean(form.get('contact')),
@@ -500,7 +499,7 @@ async function corporate(form: FormData, env: Env, request: Request) {
   const required: [string, string][] = [
     [v.company, '会社・団体名'], [v.companyKana, '会社・団体名（ふりがな）'],
     [v.sei, '代表者のお名前（姓）'], [v.mei, '代表者のお名前（名）'], [v.seiKana, 'ふりがな（せい）'], [v.meiKana, 'ふりがな（めい）'],
-    [v.address, '住所'], [v.addressKana, '住所（ふりがな）'], [v.tel, '電話番号'],
+    [v.address, '住所'], [v.tel, '電話番号'],
     [v.contact, 'ご担当者のお名前'], [v.email, 'メールアドレス'], [v.method, 'ご祈祷方法'], [v.payment, '初穂料の納め方'],
     ...(visiting ? [[v.attendees, '参列される人数'] as [string, string]] : []),
   ];
@@ -570,7 +569,6 @@ async function corporate(form: FormData, env: Env, request: Request) {
     '',
     `郵便番号：${v.zip}`,
     `住所：${v.address}`,
-    `住所（ふりがな）：${v.addressKana}`,
     `建物名：${v.building}`,
     `電話番号：${v.tel}`,
     `ご担当者：${contact}`,
@@ -612,7 +610,6 @@ async function corporate(form: FormData, env: Env, request: Request) {
     '会社・団体名': v.company,
     '会社・団体名（ふりがな）': v.companyKana,
     代表者の肩書き: v.repTitle,
-    '住所（ふりがな）': v.addressKana,
     ご担当者: contact,
     当日の連絡先: v.contactTel,
     参列人数: visiting ? attendees : '',
