@@ -60,6 +60,8 @@ interface PersonIn {
   era?: string; y?: string | number; m?: string | number; d?: string | number;
   prayers?: string[]; other?: string; haraobi?: string; car?: string;
   father?: string; fatherKana?: string; mother?: string; motherKana?: string; fee?: string | number;
+  /** 2人目から：1人目と住所が違うときだけ、その方の住所・電話番号 */
+  own?: boolean; zip?: string; address?: string; building?: string; tel?: string;
 }
 
 export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ request, env }) => {
@@ -141,7 +143,15 @@ export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ re
     const houseId = text(p.houseId).slice(0, 200);
     const personRec = /^rec\w{10,20}$/.test(text(p.personRec)) ? text(p.personRec) : '';
     const houseRec = /^rec\w{10,20}$/.test(text(p.houseRec)) ? text(p.houseRec) : '';
-    people.push({ no, sei, mei, seiKana, meiKana, gender, special, birth, personId, houseId, personRec, houseRec, prayerNames, extras, haraobi, car, parents, fee });
+    const own = n > 0 && p.own === true;
+    const ownZip = own ? clean(p.zip).replace(/[^0-9]/g, '') : '';
+    const ownAddress = own ? text(p.address) : '';
+    if (own && !ownAddress) return fail(`住所を入れてください（1人目と住所が違う方）。${who}`);
+    if (ownZip && ownZip.length !== 7) return fail(`郵便番号は7桁で入れてください。${who}`);
+    const place = own
+      ? { zip: ownZip, address: ownAddress, building: text(p.building), tel: clean(p.tel).replace(/[^0-9-]/g, '') }
+      : { zip, address, building, tel };
+    people.push({ ...place, no, sei, mei, seiKana, meiKana, gender, special, birth, personId, houseId, personRec, houseRec, prayerNames, extras, haraobi, car, parents, fee });
   }
 
   // 番号の重なり（この入力の中、予約受付の表）。番号のない申込書は調べない
@@ -224,10 +234,10 @@ export const onRequestPost: PagesFunction<AirtableEnv & AccessEnv> = async ({ re
         ...(withRec ? { 既存個人レコードID: p.personRec, 既存世帯レコードID: p.houseRec } : {}),
         性別: p.gender,
         生年月日: p.birth,
-        郵便番号: zip,
-        住所: address,
-        建物名等: building,
-        電話番号: tel,
+        郵便番号: p.zip,
+        住所: p.address,
+        建物名等: p.building,
+        電話番号: p.tel,
         御祈祷内容: p.prayerNames,
         腹帯のお祓い: p.extras.has('haraobi') ? p.haraobi : '',
         父母の名前: p.parents,

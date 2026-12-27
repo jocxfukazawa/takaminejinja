@@ -799,6 +799,16 @@ time.p-entry__date { color: var(--color-gray-text); font-size: 12px; }
 }
 
 /* 予約フォーム：父母のお名前（父・母ごとに、お名前とふりがな） */
+.p-reserve__own-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+.p-reserve__own { display: grid; gap: 8px; margin-top: 10px; padding: 12px 14px; background: #faf8f3; border: 1px solid #e5dfd2; }
+.p-reserve__own > label { display: flex; align-items: center; gap: 10px; }
+.p-reserve__own > label > span { flex: none; min-width: 5.5em; font-size: 14px; }
+.p-reserve__own > label > input:not(.p-reserve__short) { flex: 1; min-width: 0; }
+.p-reserve__own > .p-reserve__help, .p-reserve__own > .p-reserve__candidates { margin: 0 0 0 calc(5.5em + 10px); }
+@media (max-width: 767px) {
+  .p-reserve__own > label { flex-direction: column; align-items: stretch; gap: 4px; }
+  .p-reserve__own > .p-reserve__help, .p-reserve__own > .p-reserve__candidates { margin-left: 0; }
+}
 .p-reserve__parent { display: flex; align-items: flex-start; gap: 10px; }
 .p-reserve__parent + .p-reserve__parent { margin-top: 10px; }
 .p-reserve__parent-label { flex: none; width: 1.6em; padding-top: 9px; font-weight: 600; }

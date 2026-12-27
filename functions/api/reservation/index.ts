@@ -230,7 +230,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       mother: clean(get('mother')),
       motherKana: clean(get('mother-kana')),
       car: cleanMultiline(get('car')),
+      // 2人目から：代表の方と住所が違うときだけ、その方の住所・電話番号
+      zip: '', address: '', building: '', tel: '',
     };
+    const own = n > 0 && clean(get('own')) === '1';
+    if (own) {
+      p.zip = digits(get('zip'));
+      p.address = cleanMultiline(get('address'));
+      p.building = clean(get('building'));
+      p.tel = digits(get('tel'));
+      if (!p.address) return fail(`ご住所を入力してください（代表の方と住所が違う方）。${who}`);
+      if (p.zip && p.zip.length !== 7) return fail(`郵便番号は7桁の数字で入力してください。${who}`);
+      if (p.tel.length < 10 || p.tel.length > 11) return fail(`電話番号を正しく入力してください。${who}`);
+    }
     const personRequired: [string, string][] = [
       [p.sei, 'お名前（姓）'], [p.mei, 'お名前（名）'], [p.seiKana, 'ふりがな（せい）'], [p.meiKana, 'ふりがな（めい）'],
       [p.gender, '性別'], [p.birthday, '生年月日'],
@@ -238,7 +250,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     for (const [value, label] of personRequired) {
       if (!value) return fail(`「${label}」を入力してください。${who}`);
     }
-    if (Object.entries(p).some(([k, s]) => s.length > (k === 'car' ? 1000 : 200))) {
+    if (Object.entries(p).some(([k, s]) => s.length > (k === 'car' || k === 'address' ? 1000 : 200))) {
       return fail(`入力された内容が長すぎます。${who}`);
     }
     if (!GENDERS.includes(p.gender)) return fail(`性別を選んでください。${who}`);
@@ -262,7 +274,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ...(p.mother ? [`母　${p.mother}（${p.motherKana}）`] : []),
     ].join('\n');
     if (extras.has('car') && !p.car) return fail(`車名とナンバーを入力してください。${who}`);
-    people.push({ ...p, parents, prayerNames, extras });
+    people.push({ ...p, own, parents, prayerNames, extras });
   }
 
   // ── 日時の確認 ──
@@ -337,6 +349,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ...(p.extras.has('haraobi') ? [`腹帯のお祓い：${p.haraobi}`] : []),
       ...(p.extras.has('parents') ? [parentsLine(p, n)] : []),
       ...(p.extras.has('car') ? [`車名・ナンバー：\n${p.car}`] : []),
+      ...(p.own ? [`ご住所（代表の方と違う）：${p.zip ? `〒${p.zip} ` : ''}${p.address}${p.building ? ` ${p.building}` : ''}`, `電話番号：${p.tel}`] : []),
     ]),
     '',
     `郵便番号：${v.zip}`,
@@ -368,10 +381,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       名前の特殊文字: p.special,
       性別: p.gender,
       生年月日: p.birthday.replace(/-/g, '/'),
-      郵便番号: v.zip,
-      住所: v.address,
-      建物名等: v.building,
-      電話番号: v.tel,
+      郵便番号: p.own ? p.zip : v.zip,
+      住所: p.own ? p.address : v.address,
+      建物名等: p.own ? p.building : v.building,
+      電話番号: p.own ? p.tel : v.tel,
       メールアドレス: v.email,
       御祈祷内容: p.prayerNames,
       [F.method]: v.method,
