@@ -98,6 +98,17 @@ async function listAll(env: AirtableEnv, table: string, params: Record<string, s
   return records;
 }
 
+/** 表を1ページ（最大100行）ずつ読む。offset は前のページの続き（最初は空） */
+export async function listPage(env: AirtableEnv, table: string, params: Record<string, string | string[]>, offset = '') {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
+  }
+  q.set('pageSize', '100');
+  if (offset) q.set('offset', offset);
+  return (await call(env, `${tableUrl(env, table)}?${q}`)) as { records: AirtableRecord[]; offset?: string };
+}
+
 /**
  * 枠を使っている予約（キャンセル以外・郵送以外で、昨日以降の日付）。
  * 日付の書き方がそろっていない行も取りこぼさないよう、読めない日付の行も含めて取り、こちらで判定し直す。
