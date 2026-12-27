@@ -959,6 +959,9 @@ body.is-intro .p-hero__arrow { opacity: 0; }
 .p-reserve__found button:hover { border-color: var(--color-red); }
 .p-reserve__picked { margin-top: 8px; padding: 8px 12px; font-size: 14px; background: #eef8f1; border: 1px solid #0a7a2f; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .p-reserve__picked button { font: inherit; font-size: 13px; padding: 4px 10px; cursor: pointer; }
+.p-reserve__birthfix { margin-top: 8px; padding: 10px 12px; font-size: 14px; background: #fff8e6; border: 1px solid #c98a00; }
+.p-reserve__birthfix label { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 4px; font-weight: 700; cursor: pointer; }
+.p-reserve__birthfix label input { margin-top: 4px; }
 .p-reserve__family { margin-top: 8px; padding: 10px 12px; background: #fff; border: 1px dashed #999; font-size: 14px; }
 .p-reserve__family label { display: block; margin: 4px 0; }
 .p-reserve__family-title { margin: 0 0 6px; font-weight: 700; }
