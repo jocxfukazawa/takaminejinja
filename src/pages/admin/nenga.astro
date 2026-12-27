@@ -1,0 +1,383 @@
+---
+/**
+ * 年賀状の宛名（神社の方だけ。Cloudflare Access のログインが必要）
+ *
+ * 台帳（御祈祷・御供）から、選んだ年の1月1日以降に御祈祷・御供の記録がある世帯・会社を選び、
+ * 1世帯1枚で、世帯員全員（死去の方を除く）を連名にした宛名を、年賀はがきに縦書きで印刷する。
+ *   - 世帯の選び方：台帳の行の「世帯ID」。空なら、その行の「個人ID」の方の世帯（会社・団体でない方を先に）
+ *   - 名前の並び：続柄（世帯主→配偶者→親・祖父母→子など）、続柄がなければ年上の順
+ *   - 同じ姓の方は、2人目から名だけを並べる（連名）
+ *   - 会社・団体は、会社名の後にその表につながっている方の名前（だれもいなければ「御中」）
+ * 送らない世帯は、一覧でチェックを外す。CSV でも出せる（宛名ソフトなどで使うとき）。
+ * Airtable の表は読むだけで、書き換えない。
+ */
+const thisYear = new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
+const thisMonth = new Date(Date.now() + 9 * 3600e3).getUTCMonth() + 1;
+// 年末に作るときは、来年の年賀状。3年分（例：令和9年の年賀状なら、令和6年1月1日以降）
+const defaultFrom = thisMonth >= 10 ? thisYear - 2 : thisYear - 3;
+const years = Array.from({ length: 10 }, (_, i) => thisYear - i);
+const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 2018}年` : `平成${y - 1988}年`);
+---
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>年賀状の宛名 - 高嶺神社</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;700&display=block" />
+  <style is:global>
+    @page { size: 100mm 148mm; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9e9e9; color: #111; font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; font-size: 14px; }
+    .controls { position: sticky; top: 0; z-index: 2; padding: 14px 20px; background: #fff; border-bottom: 1px solid #ccc; }
+    .controls h1 { margin: 0 0 10px; font-size: 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 6px; }
+    .controls select, .controls input[type=number] { padding: 5px 6px; font: inherit; }
+    .controls input[type=number] { width: 4.5em; }
+    .controls button { padding: 7px 16px; font: inherit; cursor: pointer; }
+    .controls .print { background: #c00; color: #fff; border: 0; }
+    .controls .print:disabled { background: #bbb; }
+    .status { margin-top: 8px; white-space: pre-line; }
+    .status.is-error { color: #c00; }
+    .note { color: #555; font-size: 13px; }
+    .list { margin: 16px 20px; background: #fff; border: 1px solid #ccc; }
+    .list table { width: 100%; border-collapse: collapse; }
+    .list th, .list td { padding: 6px 8px; border-bottom: 1px solid #e3e3e3; text-align: left; vertical-align: top; }
+    .list th { position: sticky; top: 0; background: #f6f6f6; font-size: 13px; }
+    .list td.aname { white-space: pre-line; }
+    .list tr.is-off td { color: #999; }
+    .flag { display: inline-block; margin: 0 4px 2px 0; padding: 1px 6px; border-radius: 3px; background: #fff1d6; color: #8a5a00; font-size: 12px; }
+    .flag.is-strong { background: #ffe0e0; color: #b00; }
+    .cards { display: flex; flex-wrap: wrap; gap: 16px; padding: 20px; }
+    .card-wrap { display: none; }
+    .show-preview .card-wrap { display: block; }
+
+    /* はがき（100 × 148 mm）。位置は左上からの mm。--dx / --dy で全体を動かす（プリンターのずれの調整） */
+    .card { position: relative; width: 100mm; height: 148mm; overflow: hidden; background: #fffdf8; box-shadow: 0 0 0 .3mm #bbb; font-family: "Noto Serif JP", serif; color: #000; page-break-after: always; break-after: page; }
+    .card__in { position: absolute; inset: 0; transform: translate(var(--dx, 0mm), var(--dy, 0mm)); }
+    .zip { position: absolute; top: 12mm; width: 5.7mm; height: 8mm; display: flex; align-items: center; justify-content: center; font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; font-size: 5.2mm; font-weight: 500; }
+    .zipbox .zip { outline: .2mm dashed #e88; }
+    .v { position: absolute; writing-mode: vertical-rl; text-orientation: mixed; white-space: nowrap; line-height: 1; }
+    .v .tcy { text-combine-upright: all; }
+    .addr { top: 26mm; font-weight: 500; }
+    .names { position: absolute; top: 34mm; height: 98mm; font-weight: 700; display: flex; flex-direction: row-reverse; justify-content: center; align-items: flex-start; }
+    .names .col { writing-mode: vertical-rl; text-orientation: mixed; white-space: nowrap; line-height: 1; }
+    .from { bottom: 12mm; font-size: 3.3mm; font-weight: 500; }
+    .from-zip { position: absolute; left: 6mm; bottom: 5mm; font-family: "Hiragino Sans", "Yu Gothic", sans-serif; font-size: 3mm; }
+
+    @media print {
+      body { background: #fff; }
+      .controls, .list, .screen-only { display: none !important; }
+      .cards { display: block; padding: 0; }
+      .card-wrap { display: block; }
+      .card { box-shadow: none; background: none; }
+      .zipbox .zip { outline: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <h1>年賀状の宛名</h1>
+    <div class="row">
+      <label>
+        <select id="from">
+          {years.map((y) => <option value={y} selected={y === defaultFrom}>{reiwa(y)}（{y}年）</option>)}
+        </select>
+        1月1日以降に、御祈祷・御供の記録がある世帯・会社
+      </label>
+      <button type="button" id="load">読み込む</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="opt-company" checked /> 会社・団体も送る</label>
+      <label><input type="checkbox" id="opt-from" checked /> 差出人（高嶺神社）を印刷する</label>
+      <label>数字：<select id="opt-num"><option value="kan">漢数字（一二三）</option><option value="ara">算用数字（123）</option></select></label>
+      <label>位置の調整：右へ <input type="number" id="dx" value="0" step="0.5" /> mm　下へ <input type="number" id="dy" value="0" step="0.5" /> mm</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="opt-preview" /> はがきの見本を画面に出す</label>
+      <label><input type="checkbox" id="opt-zipbox" /> 見本に郵便番号の枠の位置を出す</label>
+      <label><input type="checkbox" id="opt-flagged" /> 印のある世帯だけを一覧に出す</label>
+      <button type="button" id="all-on" disabled>全部チェック</button>
+      <button type="button" id="csv" disabled>CSV を保存</button>
+      <button type="button" class="print" id="print" disabled>チェックした世帯を印刷</button>
+    </div>
+    <p class="status" id="status">年を選んで「読み込む」を押してください。</p>
+    <p class="note screen-only">印刷するときは、用紙を「はがき（100×148mm）」、余白を「なし」、倍率を「100%」にしてください。最初は普通のはがきに1枚だけ試し刷りし、ずれていれば「位置の調整」で直してください。</p>
+  </div>
+
+  <div class="list" id="list" hidden>
+    <table>
+      <thead><tr><th><input type="checkbox" id="check-all" checked aria-label="全部" /></th><th>世帯・会社</th><th>〒・住所</th><th>宛名</th><th>印</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <script>
+    type Ledger = { d: string; h: string[]; p: string[] };
+    type Person = { id: string; sei: string; mei: string; birth: string; rel: string; dead: boolean; deadDate: string; h: string[] };
+    type House = { id: string; name: string; kind: string; zip: string; address: string; building: string };
+    type Entry = {
+      house: House; company: boolean; members: Person[]; columns: { head: string; tail: string; sama: string }[];
+      flags: { text: string; strong?: boolean }[]; on: boolean; last: string;
+    };
+
+    const SENDER = { zip: '678-1241', address: '兵庫県赤穂郡上郡町山野里二七四五', name: '高嶺神社' };
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const status = $('status');
+    const setStatus = (text: string, error = false) => {
+      status.textContent = text;
+      status.classList.toggle('is-error', error);
+    };
+    let entries: Entry[] = [];
+
+    // ── Airtable から読む（1回に約1200行ずつ。続きがあれば読み続ける） ──
+    async function readAll<T>(part: string, from = '') {
+      const rows: T[] = [];
+      let offset = '';
+      let missing: string[] = [];
+      do {
+        const q = new URLSearchParams({ part, ...(from ? { from } : {}), ...(offset ? { offset } : {}) });
+        const res = await fetch(`/api/admin/nenga?${q}`, { cache: 'no-store', credentials: 'same-origin' });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; rows?: T[]; offset?: string; missing?: string[] };
+        if (!res.ok || !data.ok) throw new Error(data.error || (res.status === 403 ? 'ログインが切れました。ページを再読み込みしてください。' : `読み込めませんでした（${res.status}）`));
+        rows.push(...(data.rows ?? []));
+        offset = data.offset ?? '';
+        missing = data.missing ?? [];
+        setStatus(`読み込んでいます…（${({ ledger: '御祈祷・御供', person: '個人', house: '世帯・会社' } as Record<string, string>)[part]} ${rows.length}行）`);
+      } while (offset);
+      return { rows, missing };
+    }
+
+    // ── 名前の並び ──
+    const REL_RANK: [RegExp, number][] = [
+      [/^(世帯主|本人|戸主)$/, 0], [/^(夫|妻|配偶者)$/, 1], [/^(父|母|義父|義母|祖父|祖母|義祖父|義祖母)$/, 2],
+    ];
+    const relRank = (rel: string) => (rel ? REL_RANK.find(([re]) => re.test(rel))?.[1] ?? 3 : 3);
+    const byBirth = (a: Person, b: Person) => (a.birth || '9999').localeCompare(b.birth || '9999');
+    const norm = (s: string) => s.normalize('NFKC').replace(/[\s　]/g, '');
+    /**
+     * 世帯の方の並び：世帯の名前（世帯主の名前のことが多い）と同じ方を先頭に。
+     * 続柄があれば続柄の順、なければ、世帯主と同じ姓の方を年上の順、そのあとに姓の違う方を年上の順
+     */
+    const sortMembers = (list: Person[], houseName: string) => {
+      const anyRel = list.some((p) => p.rel);
+      const head = list.find((p) => norm(p.sei + p.mei) === norm(houseName));
+      const sei = norm(head?.sei ?? houseName.split(/[\s　]/)[0] ?? '');
+      const rank = (p: Person) => (p === head ? -1 : anyRel ? relRank(p.rel) : norm(p.sei) === sei ? 0 : 1);
+      return [...list].sort((a, b) => rank(a) - rank(b) || byBirth(a, b));
+    };
+
+    /** 連名の列：同じ姓の方は2人目から名だけ（head は姓の分の空き） */
+    const toColumns = (members: Person[]) => {
+      const first = members[0];
+      return members.map((p, i) => {
+        const same = i > 0 && norm(p.sei) === norm(first.sei);
+        return { head: same ? first.sei : '', tail: same ? p.mei : `${p.sei}　${p.mei}`.trim(), sama: '様' };
+      });
+    };
+
+    // ── 読み込み ──
+    $('load').addEventListener('click', async () => {
+      const button = $<HTMLButtonElement>('load');
+      button.disabled = true;
+      try {
+        const year = $<HTMLSelectElement>('from').value;
+        const from = `${year}-01-01`;
+        const [ledger, people, houses] = [await readAll<Ledger>('ledger', from), await readAll<Person>('person'), await readAll<House>('house')];
+        const houseById = new Map(houses.rows.map((h) => [h.id, h]));
+        const personById = new Map(people.rows.map((p) => [p.id, p]));
+        const isCompany = (h?: House) => !!h && /会社|団体/.test(h.kind);
+        // 世帯ごとの最後の記録の日
+        const last = new Map<string, string>();
+        const mark = (id: string, d: string) => {
+          if (houseById.has(id) && (last.get(id) ?? '') < d) last.set(id, d);
+        };
+        let noHouse = 0;
+        for (const r of ledger.rows) {
+          if (r.h.length) {
+            r.h.forEach((id) => mark(id, r.d));
+            continue;
+          }
+          // 世帯ID が空の行は、その方の世帯（会社・団体でない方を先に）
+          const hs = r.p.flatMap((pid) => personById.get(pid)?.h ?? []);
+          const own = hs.filter((id) => !isCompany(houseById.get(id)));
+          const use = own.length ? own : hs;
+          if (!use.length) noHouse++;
+          use.forEach((id) => mark(id, r.d));
+        }
+        // 世帯ごとの方（死去の方を除く）
+        const membersOf = new Map<string, Person[]>();
+        for (const p of people.rows) {
+          for (const id of p.h) {
+            if (!membersOf.has(id)) membersOf.set(id, []);
+            membersOf.get(id)!.push(p);
+          }
+        }
+        const aYearAgo = new Date(Date.now() - 400 * 86400e3).toISOString().slice(0, 10);
+        entries = [...last.keys()].map((id) => {
+          const house = houseById.get(id)!;
+          const company = isCompany(house);
+          const all = membersOf.get(id) ?? [];
+          const members = sortMembers(all.filter((p) => !p.dead), house.name);
+          const flags: Entry['flags'] = [];
+          if (!house.address) flags.push({ text: '住所なし', strong: true });
+          if (!house.zip) flags.push({ text: '郵便番号なし' });
+          if (!company && !members.length) flags.push({ text: '世帯員なし', strong: true });
+          const recentDead = all.filter((p) => p.dead && p.deadDate && p.deadDate >= aYearAgo);
+          if (recentDead.length) flags.push({ text: `喪中かも（${recentDead.map((p) => p.mei).join('・')}様 ${recentDead[0].deadDate}）`, strong: true });
+          if (members.length > 6) flags.push({ text: `${members.length}名（はがきに入るか確認）` });
+          let columns = toColumns(members);
+          if (company) columns = [{ head: '', tail: house.name, sama: members.length ? '' : '御中' }, ...members.map((p) => ({ head: '', tail: `${p.sei}　${p.mei}`.trim(), sama: '様' }))];
+          return { house, company, members, columns, flags, on: !!house.address, last: last.get(id)! };
+        });
+        // 同じ住所の世帯が2つ以上
+        const byAddr = new Map<string, Entry[]>();
+        for (const e of entries) {
+          const k = norm(e.house.address + e.house.building);
+          if (!k) continue;
+          if (!byAddr.has(k)) byAddr.set(k, []);
+          byAddr.get(k)!.push(e);
+        }
+        for (const list of byAddr.values()) {
+          if (list.length > 1) list.forEach((e) => e.flags.push({ text: `同じ住所が${list.length}件（${list.map((x) => x.house.name).join('・')}）` }));
+        }
+        entries.sort((a, b) => Number(a.company) - Number(b.company) || a.house.zip.localeCompare(b.house.zip) || a.house.address.localeCompare(b.house.address));
+        const notes = [
+          `御祈祷・御供の記録 ${ledger.rows.length}行から、世帯 ${entries.filter((e) => !e.company).length}件・会社・団体 ${entries.filter((e) => e.company).length}件が見つかりました。`,
+          ...(noHouse ? [`世帯につながっていない記録が ${noHouse}行ありました（宛名には入りません）。`] : []),
+          ...(people.missing.includes('続柄') ? ['個人の表に「続柄」の項目がないので、名前は年上の順に並べています。'] : []),
+          ...(people.missing.includes('死去') ? ['個人の表に「死去」の項目がないので、亡くなった方も宛名に入ります。'] : []),
+          '印のある世帯を確かめ、送らない世帯のチェックを外してから印刷してください。',
+        ];
+        setStatus(notes.join('\n'));
+        render();
+      } catch (e) {
+        setStatus((e as Error).message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    // ── 一覧 ──
+    const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+    const nameText = (e: Entry) => e.columns.map((c) => `${c.head ? '　'.repeat([...c.head].length) : ''}${c.tail}${c.sama ? ` ${c.sama}` : ''}`).join('\n');
+    function render() {
+      const company = $<HTMLInputElement>('opt-company').checked;
+      const onlyFlagged = $<HTMLInputElement>('opt-flagged').checked;
+      const shown = entries.filter((e) => (company || !e.company) && (!onlyFlagged || e.flags.length));
+      $('rows').innerHTML = shown.map((e) => {
+        const i = entries.indexOf(e);
+        const zip = e.house.zip ? `〒${e.house.zip.slice(0, 3)}-${e.house.zip.slice(3)}` : '';
+        return `<tr class="${e.on ? '' : 'is-off'}"><td><input type="checkbox" data-i="${i}" ${e.on ? 'checked' : ''} /></td>
+          <td>${esc(e.house.name)}${e.company ? '<br><span class="note">会社・団体</span>' : ''}<br><span class="note">最後の記録 ${esc(e.last)}</span></td>
+          <td>${esc(zip)}<br>${esc(e.house.address)}${e.house.building ? `<br>${esc(e.house.building)}` : ''}</td>
+          <td class="aname">${esc(nameText(e))}</td>
+          <td>${e.flags.map((f) => `<span class="flag${f.strong ? ' is-strong' : ''}">${esc(f.text)}</span>`).join('')}</td></tr>`;
+      }).join('');
+      $('list').hidden = !entries.length;
+      const count = targets().length;
+      for (const id of ['print', 'csv', 'all-on']) $<HTMLButtonElement>(id).disabled = !entries.length;
+      $('print').textContent = `チェックした世帯を印刷（${count}枚）`;
+      renderCards();
+    }
+    const targets = () => entries.filter((e) => e.on && ($<HTMLInputElement>('opt-company').checked || !e.company));
+    $('rows').addEventListener('change', (ev) => {
+      const el = ev.target as HTMLInputElement;
+      if (!el.dataset.i) return;
+      entries[Number(el.dataset.i)].on = el.checked;
+      render();
+    });
+    $('check-all').addEventListener('change', (ev) => {
+      const on = (ev.target as HTMLInputElement).checked;
+      entries.forEach((e) => (e.on = on));
+      render();
+    });
+    $('all-on').addEventListener('click', () => {
+      entries.forEach((e) => (e.on = true));
+      render();
+    });
+    for (const id of ['opt-company', 'opt-flagged']) $(id).addEventListener('change', render);
+    for (const id of ['opt-from', 'opt-num', 'opt-preview', 'opt-zipbox', 'dx', 'dy']) $(id).addEventListener('input', renderCards);
+
+    // ── はがき ──
+    const KAN = '〇一二三四五六七八九';
+    /** 縦書きの住所：数字を漢数字に（またはそのまま）、ハイフンは縦の棒にする */
+    const vertical = (s: string) => {
+      const t = s.normalize('NFKC').replace(/\s+/g, '　');
+      if ($<HTMLSelectElement>('opt-num').value === 'kan') return esc(t.replace(/\d/g, (d) => KAN[Number(d)]).replace(/[-‐－ー−]/g, '―'));
+      // 算用数字：2けたまでは横に並べ、3けた以上は1字ずつ縦に
+      return esc(t.replace(/[-‐－−]/g, '―')).replace(/\d+/g, (n) => (n.length <= 2 ? `<span class="tcy">${n}</span>` : [...n].map((d) => String.fromCharCode(d.charCodeAt(0) + 0xfee0)).join('')));
+    };
+    /** 長さに合わせて字の大きさを決める（高さ h mm に n 字） */
+    const fitSize = (n: number, h: number, max: number, min: number) => Math.max(min, Math.min(max, h / Math.max(n, 1)));
+    const ZIP_X = [44.0, 51.0, 58.0, 65.8, 72.6, 79.4, 86.2];
+    function cardHtml(e: Entry) {
+      const h = e.house;
+      const zip = h.zip.padEnd(7, ' ').slice(0, 7);
+      const zipHtml = [...zip].map((d, i) => `<div class="zip" style="left:${ZIP_X[i]}mm;">${d.trim() ? esc(d) : ''}</div>`).join('');
+      // 住所（右）と建物名（その左、少し下げる）
+      const addr = h.address.replace(/\s+/g, '');
+      const aSize = fitSize([...addr].length, 100, 6, 3.6);
+      const bSize = fitSize([...h.building].length, 88, aSize, 3.4);
+      const addrHtml = `<div class="v addr" style="right:${10 - aSize / 2}mm;font-size:${aSize}mm;">${vertical(addr)}</div>`
+        + (h.building ? `<div class="v addr" style="right:${10 + aSize * 1.25 - bSize / 2}mm;top:${26 + aSize * 3}mm;font-size:${bSize}mm;">${vertical(h.building)}</div>` : '');
+      // 宛名（まん中）：列の数と長さで字の大きさを決める
+      const cols = e.columns;
+      const nameLen = Math.max(...cols.filter((c) => c.sama === '様').map((c) => (c.head ? [...c.head].length + 1 : 0) + [...c.tail].length), 1);
+      const longest = Math.max(...cols.map((c) => [...c.head].length + [...c.tail].length + (c.sama ? 1.5 : 0)), 1);
+      const nSize = Math.min(fitSize(longest, 92, 10, 4.5), 46 / (cols.length * 1.4));
+      const namesHtml = `<div class="names" style="left:${(e.company ? 46 : 48) - (cols.length * nSize * 1.4) / 2}mm;width:${cols.length * nSize * 1.4}mm;font-size:${nSize}mm;gap:${nSize * 0.4}mm;">`
+        + cols.map((c) => {
+          // 「様」の高さをそろえる（短い名前の列は、様の前をあける）
+          const len = (c.head ? [...c.head].length + 1 : 0) + [...c.tail].length;
+          const gap = (nameLen - len + 0.35).toFixed(2);
+          return `<div class="col">${c.head ? `<span style="visibility:hidden">${esc(c.head)}　</span>` : ''}${esc(c.tail)}${c.sama ? `<span style="display:inline-block;height:${gap}em"></span>${esc(c.sama)}` : ''}</div>`;
+        }).join('') + '</div>';
+      // 名前の列は右から並べる（flex の row-reverse で、最初の方が右）
+      const from = $<HTMLInputElement>('opt-from').checked
+        ? `<div class="v from" style="left:14mm;">${esc(SENDER.address)}</div><div class="v from" style="left:8mm;font-size:4.6mm;font-weight:700;">${esc(SENDER.name)}</div><div class="from-zip">〒${SENDER.zip}</div>`
+        : '';
+      return `<div class="card-wrap"><div class="card"><div class="card__in">${zipHtml}${addrHtml}${namesHtml}${from}</div></div></div>`;
+    }
+    function renderCards() {
+      const cards = $('cards');
+      cards.style.setProperty('--dx', `${Number($<HTMLInputElement>('dx').value) || 0}mm`);
+      cards.style.setProperty('--dy', `${Number($<HTMLInputElement>('dy').value) || 0}mm`);
+      cards.classList.toggle('zipbox', $<HTMLInputElement>('opt-zipbox').checked);
+      document.body.classList.toggle('show-preview', $<HTMLInputElement>('opt-preview').checked);
+      cards.innerHTML = targets().map(cardHtml).join('');
+    }
+    $('print').addEventListener('click', async () => {
+      renderCards();
+      await document.fonts.ready;
+      window.print();
+    });
+
+    // ── CSV（宛名ソフトなどで使うとき） ──
+    $('csv').addEventListener('click', () => {
+      const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+      const max = Math.max(1, ...targets().map((e) => e.columns.length));
+      const head = ['郵便番号', '住所', '建物名等', '世帯・会社名', '種類', ...Array.from({ length: max }, (_, i) => `宛名${i + 1}`), '印'];
+      const lines = targets().map((e) => [
+        e.house.zip ? `${e.house.zip.slice(0, 3)}-${e.house.zip.slice(3)}` : '', e.house.address, e.house.building, e.house.name, e.company ? '会社・団体' : '世帯',
+        ...Array.from({ length: max }, (_, i) => {
+          const c = e.columns[i];
+          return c ? `${c.head ? `${c.head}　` : ''}${c.tail}${c.sama ? ` ${c.sama}` : ''}` : '';
+        }),
+        e.flags.map((f) => f.text).join('／'),
+      ]);
+      const csv = '\ufeff' + [head, ...lines].map((r) => r.map(q).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `年賀状宛名_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  </script>
+</body>
+</html>
