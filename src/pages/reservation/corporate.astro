@@ -1,0 +1,11 @@
+---
+import FixedPage from '../../layouts/FixedPage.astro';
+import CorporateForm from '../../components/CorporateForm.astro';
+---
+<FixedPage slug="reservation-corporate" narrow>
+  <Fragment slot="head">
+    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  </Fragment>
+
+  <CorporateForm />
+</FixedPage>

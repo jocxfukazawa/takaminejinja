@@ -8,6 +8,10 @@
  *    （受付メールは Airtable の Automations が、代表者の行ができたときに予約につき1通送る。
  *      本文には、入力内容をまとめた代表者の行の「予約の詳細」を差し込む）
  *
+ * mode=corporate は法人・団体の予約（/reservation/corporate/）：会社・団体名と代表者名・参列人数・ご担当者を受け取り、
+ *   予約受付の表に1行（代表者の行）として「仮予約」で書き込む。日時の枠は個人の予約と同じ。
+ *   会社・団体用の項目（会社・団体名など）が表になければ、その項目は入れずに書き込む（内容は「予約の詳細」にすべて入る）
+ *
  * 環境変数は src/lib/airtable.ts と、Turnstile の TURNSTILE_SECRET_KEY。
  *
  * mode=reception は当日受付（参拝の方がその場で入力する）：
@@ -20,7 +24,7 @@
  */
 
 import {
-  MAX_PERSONS, PHONE, PRAYERS, PRAYER_OTHER, SLOT_TIMES,
+  CORPORATE_PRAYERS, MAX_ATTENDEES, MAX_PERSONS, PHONE, PRAYERS, PRAYER_OTHER, SLOT_TIMES,
   advanceDates, bookableDates, feeSummary, wareki, isClosed, isValidBirthday, jstNow, receptionWindow, storedDate, type Extra,
 } from '../../../src/lib/reservation';
 import { isReceptionKey } from '../../../src/lib/reception-key';
@@ -165,6 +169,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!token || !(await verifyTurnstile(token, env.TURNSTILE_SECRET_KEY, request.headers.get('CF-Connecting-IP')))) {
     return fail('認証に失敗しました。ページを再読み込みして、もう一度お試しください。');
   }
+
+  if (mode === 'corporate') return corporate(form, env, request);
 
   // ── 入力の確認（全員に共通の項目） ──
   const v = {
@@ -455,3 +461,213 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   return json(advance ? { ok: true, no: reservationNo() } : { ok: true });
 };
 
+
+
+/** 法人・団体の予約で、表になければ入れずに書き込む項目（予約受付の表に足していただく項目） */
+const CORPORATE_FIELDS = ['会社・団体名', '会社・団体名（ふりがな）', '代表者の肩書き', '住所（ふりがな）', 'ご担当者', '当日の連絡先', '参列人数', '領収書の宛名'];
+
+/** 法人・団体の予約（mode=corporate）。Turnstile の確認は済んでいる */
+async function corporate(form: FormData, env: Env, request: Request) {
+  const v = {
+    company: clean(form.get('company')),
+    companyKana: clean(form.get('company-kana')),
+    repTitle: clean(form.get('rep-title')),
+    sei: clean(form.get('rep-sei')),
+    mei: clean(form.get('rep-mei')),
+    seiKana: clean(form.get('rep-sei-kana')),
+    meiKana: clean(form.get('rep-mei-kana')),
+    special: clean(form.get('rep-special')),
+    prayerOther: clean(form.get('prayer-other')),
+    car: cleanMultiline(form.get('car')),
+    zip: digits(form.get('zip')),
+    address: cleanMultiline(form.get('address')),
+    addressKana: clean(form.get('address-kana')),
+    building: clean(form.get('building')),
+    tel: digits(form.get('tel')),
+    contact: clean(form.get('contact')),
+    contactDept: clean(form.get('contact-dept')),
+    contactTel: digits(form.get('contact-tel')),
+    email: clean(form.get('email')),
+    method: clean(form.get('method')),
+    date: clean(form.get('date')),
+    time: clean(form.get('time')),
+    attendees: digits(form.get('attendees')),
+    payment: clean(form.get('payment')),
+    receipt: clean(form.get('receipt')),
+    message: cleanMultiline(form.get('message')),
+  };
+  const visiting = v.method === '来社';
+  const required: [string, string][] = [
+    [v.company, '会社・団体名'], [v.companyKana, '会社・団体名（ふりがな）'],
+    [v.sei, '代表者のお名前（姓）'], [v.mei, '代表者のお名前（名）'], [v.seiKana, 'ふりがな（せい）'], [v.meiKana, 'ふりがな（めい）'],
+    [v.address, '住所'], [v.addressKana, '住所（ふりがな）'], [v.tel, '電話番号'],
+    [v.contact, 'ご担当者のお名前'], [v.email, 'メールアドレス'], [v.method, 'ご祈祷方法'], [v.payment, '初穂料の納め方'],
+    ...(visiting ? [[v.attendees, '参列される人数'] as [string, string]] : []),
+  ];
+  for (const [value, label] of required) {
+    if (!value) return fail(`「${label}」を入力してください。`);
+  }
+  if (Object.entries(v).some(([k, s]) => s.length > (['address', 'message', 'car'].includes(k) ? 2000 : 300))) {
+    return fail('入力された内容が長すぎます。');
+  }
+  if (v.zip && v.zip.length !== 7) return fail('郵便番号は7桁の数字で入力してください。');
+  if (v.tel.length < 10 || v.tel.length > 11) return fail('電話番号を正しく入力してください。');
+  if (v.contactTel && (v.contactTel.length < 10 || v.contactTel.length > 11)) return fail('当日の連絡先の電話番号を正しく入力してください。');
+  if (!EMAIL_RE.test(v.email)) return fail('メールアドレスの形式が正しくありません。');
+  if (!METHODS.includes(v.method)) return fail('ご祈祷方法を選んでください。');
+  if (!PAYMENTS.includes(v.payment)) return fail('初穂料の納め方を選んでください。');
+  if (v.method === '郵送' && v.payment === PAY_ONSITE) return fail('郵送の場合は、当日ご社頭でお納めいただくことはできません。初穂料の納め方を選び直してください。');
+  if (v.payment === PAY_OTHER && !v.message) return fail('初穂料の納め方（その他）のご希望を、連絡事項にご記入ください。');
+  const attendees = Number(v.attendees);
+  if (visiting && (!attendees || attendees > MAX_ATTENDEES)) return fail(`参列される人数は、1〜${MAX_ATTENDEES}名でご入力ください。`);
+
+  const chosen = [...new Set(form.getAll('prayer').map(clean).filter(Boolean))];
+  if (!chosen.length) return fail('ご祈願内容を選んでください。');
+  if (chosen.some((c) => c !== PRAYER_OTHER && !CORPORATE_PRAYERS.some((x) => x.name === c))) return fail('ご祈願内容を選び直してください。');
+  if (chosen.includes(PRAYER_OTHER) && !v.prayerOther) return fail('ご祈願内容（その他）を入力してください。');
+  const prayerNames = chosen.map((c) => (c === PRAYER_OTHER ? v.prayerOther : c));
+  const car = chosen.some((c) => CORPORATE_PRAYERS.find((x) => x.name === c)?.extras.includes('car'));
+  if (car && !v.car) return fail('お祓いをする車の車名とナンバーを入力してください。');
+
+  // ── 日時の確認（来社のみ。郵送は枠を使わない） ──
+  const slot = `${v.date} ${v.time}`;
+  if (visiting) {
+    if (!bookableDates().includes(v.date) || !SLOT_TIMES.includes(v.time)) {
+      return fail('ご祈祷の日時を選び直してください。', 400, { refresh: true });
+    }
+    try {
+      const [taken, closed] = await Promise.all([takenSlots(env), closures(env)]);
+      if (isClosed(v.date, v.time, closed)) return fail('選ばれた日時は受付をしておりません。別の日時をお選びください。', 409, { refresh: true });
+      if (taken.has(slot)) return fail(SLOT_TAKEN, 409, { refresh: true });
+    } catch (e) {
+      console.error('reservation: Airtable の読み込みに失敗', e);
+      return fail(UNAVAILABLE, 502, cause('予約の確認', e));
+    }
+  }
+
+  const fee = feeSummary([{ prayerNames }]);
+  let numbers: string[];
+  try {
+    numbers = [formatWebNo((await lastWebNumber(env)) + 1)];
+  } catch (e) {
+    console.error('reservation: 番号を決められなかった', e);
+    return fail(UNAVAILABLE, 502, cause('番号の発行', e));
+  }
+
+  const rep = `${v.sei}　${v.mei}`;
+  const repKana = `${v.seiKana}　${v.meiKana}`;
+  const contact = [v.contactDept, v.contact].filter(Boolean).join('　');
+  const details = [
+    '【法人・団体のご予約】',
+    ...(visiting ? [`ご祈祷希望日時：${storedDate(v.date)} ${v.time}`, `参列人数：${attendees}名`] : []),
+    `会社・団体名：${v.company}`,
+    `会社・団体名（ふりがな）：${v.companyKana}`,
+    `代表者：${v.repTitle ? `${v.repTitle}　` : ''}${rep}`,
+    `代表者（ふりがな）：${repKana}`,
+    ...(v.special ? [`名前の特殊文字：${v.special}`] : []),
+    `ご祈願内容：${prayerNames.join('・')}`,
+    ...(car ? [`車名・ナンバー：\n${v.car}`] : []),
+    '',
+    `郵便番号：${v.zip}`,
+    `住所：${v.address}`,
+    `住所（ふりがな）：${v.addressKana}`,
+    `建物名：${v.building}`,
+    `電話番号：${v.tel}`,
+    `ご担当者：${contact}`,
+    ...(v.contactTel ? [`当日の連絡先：${v.contactTel}`] : []),
+    `メールアドレス：${v.email}`,
+    '',
+    `御祈祷方法：${v.method}`,
+    `初穂料について：${v.payment}`,
+    `初穂料（目安）：\n${fee.text}`,
+    ...(v.receipt ? [`領収書の宛名：${v.receipt}`] : []),
+    `連絡事項：${v.message}`,
+  ].join('\n');
+
+  const row: Record<string, unknown> = {
+    名前: rep,
+    [F.status]: '仮予約',
+    受付経路: 'Webフォーム',
+    予約番号: numbers[0],
+    予約グループ: numbers[0],
+    代表者: true,
+    予約の初穂料合計: fee.total,
+    初穂料の内訳: fee.text,
+    [F.date]: visiting ? storedDate(v.date) : '',
+    [F.time]: visiting ? v.time : '',
+    ふりがな: repKana,
+    名前の特殊文字: v.special,
+    郵便番号: v.zip,
+    住所: v.address,
+    建物名等: v.building,
+    電話番号: v.tel,
+    メールアドレス: v.email,
+    御祈祷内容: prayerNames,
+    [F.method]: v.method,
+    納入方法: v.payment,
+    '車名・ナンバー': car ? v.car : '',
+    連絡事項: v.message,
+    予約の詳細: details,
+    // 会社・団体用の項目（表になければ入れない）
+    '会社・団体名': v.company,
+    '会社・団体名（ふりがな）': v.companyKana,
+    代表者の肩書き: v.repTitle,
+    '住所（ふりがな）': v.addressKana,
+    ご担当者: contact,
+    当日の連絡先: v.contactTel,
+    参列人数: visiting ? attendees : '',
+    領収書の宛名: v.receipt,
+  };
+  for (const k of Object.keys(row)) if (row[k] === '' || row[k] === false) delete row[k];
+
+  const URL_FIELD = '予約の変更・キャンセル用URL';
+  const origin = new URL(request.url).origin;
+  const manageLink = await manageUrl(env as ManageEnv, origin, numbers[0]).catch(() => '');
+  if (manageLink) row[URL_FIELD] = manageLink;
+
+  // 表にない項目（会社・団体用の項目と、変更・キャンセル用URL）は、外して書き込み直す
+  const optional = new Set([...CORPORATE_FIELDS, URL_FIELD]);
+  let records: AirtableRecord[] | undefined;
+  try {
+    for (let attempt = 0; !records; attempt++) {
+      try {
+        records = await createRecords(env, [row]);
+      } catch (e) {
+        const name = e instanceof AirtableError && e.type === 'UNKNOWN_FIELD_NAME' ? [...optional].find((f) => f in row && e.message.includes(`"${f}"`)) : undefined;
+        if (!name || attempt > optional.size) throw e;
+        delete row[name];
+      }
+    }
+  } catch (e) {
+    console.error('reservation: Airtable への書き込みに失敗（法人・団体）', e);
+    return fail(UNAVAILABLE, 502, cause('予約の書き込み', e));
+  }
+
+  if (visiting) {
+    const ids = new Set(records.map((r) => r.id));
+    try {
+      if (!(await isFirstInSlot(env, ids, slot))) {
+        await deleteRecords(env, [...ids]);
+        return fail(SLOT_TAKEN, 409, { refresh: true });
+      }
+    } catch (e) {
+      console.error('reservation: 重複の確認に失敗', e);
+    }
+  }
+
+  try {
+    records = await renumberIfTaken(env, records, numbers, (fixed) => {
+      numbers = fixed;
+    });
+  } catch (e) {
+    console.error('reservation: 番号の重なりの確認に失敗', e);
+  }
+  if (manageLink && URL_FIELD in row && records[0] && !manageLink.includes(`no=${numbers[0]}&`)) {
+    try {
+      await updateRecords(env, [{ id: records[0].id, fields: { [URL_FIELD]: await manageUrl(env as ManageEnv, origin, numbers[0]) } }]);
+    } catch (e) {
+      console.error('reservation: 変更・キャンセル用のリンクを直せませんでした', e);
+    }
+  }
+  return json({ ok: true });
+}
