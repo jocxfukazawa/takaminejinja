@@ -14,7 +14,8 @@
  * Airtable の表は読むだけで、書き換えない。
  *
  * ?mode=orei は「お礼状など」：日付（いつから・いつまで）と、台帳の種類・御祈祷内容を選んで、筆まめ用の CSV だけを出す。
- * 世帯の選び方・名前の並び・印刷しない方の扱いは年賀状と同じ。チェックの覚え方は年賀状とは別。
+ * 宛名は世帯員全員ではなく、選んだ記録の「個人ID」の方（御祈祷・御供をしてくださった方）だけ。同じ世帯の方が何人かいれば1行に連名。
+ * 名前の並び・印刷しない方の扱いは年賀状と同じ。チェックの覚え方は年賀状とは別。
  */
 const thisYear = new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
 const thisMonth = new Date(Date.now() + 9 * 3600e3).getUTCMonth() + 1;
@@ -344,13 +345,20 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         const isCompany = (h?: House) => !!h && /会社|団体/.test(h.kind);
         // 世帯ごとの最後の記録の日
         const last = new Map<string, string>();
+        // お礼状など：宛名は、記録の「個人ID」の方（御祈祷・御供をしてくださった方）だけ。世帯ごとにまとめる
+        const donors = new Map<string, Set<string>>();
+        const markDonors = (id: string, r: Ledger) => {
+          if (!houseById.has(id)) return;
+          if (!donors.has(id)) donors.set(id, new Set());
+          r.p.forEach((pid) => personById.has(pid) && donors.get(id)!.add(pid));
+        };
         const mark = (id: string, d: string) => {
           if (houseById.has(id) && (last.get(id) ?? '') < d) last.set(id, d);
         };
         let noHouse = 0;
         for (const r of ledger.rows) {
           if (r.h.length) {
-            r.h.forEach((id) => mark(id, r.d));
+            r.h.forEach((id) => (mark(id, r.d), markDonors(id, r)));
             continue;
           }
           // 世帯ID が空の行は、その方の世帯（会社・団体でない方を先に）
@@ -358,7 +366,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           const own = hs.filter((id) => !isCompany(houseById.get(id)));
           const use = own.length ? own : hs;
           if (!use.length) noHouse++;
-          use.forEach((id) => mark(id, r.d));
+          use.forEach((id) => (mark(id, r.d), markDonors(id, r)));
         }
         // 世帯ごとの方（死去の方を除く）
         const membersOf = new Map<string, Person[]>();
@@ -372,14 +380,14 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         entries = [...last.keys()].map((id) => {
           const house = houseById.get(id)!;
           const company = isCompany(house);
-          const all = membersOf.get(id) ?? [];
+          const all = OREI ? [...(donors.get(id) ?? [])].map((pid) => personById.get(pid)!) : (membersOf.get(id) ?? []);
           const members = sortMembers(all.filter((p) => !p.dead && !p.noPrint), house.name);
           const skipped = all.filter((p) => !p.dead && p.noPrint);
           const flags: Entry['flags'] = [];
           if (!house.address) flags.push({ text: '住所なし', strong: true });
           if (!house.zip) flags.push({ text: '郵便番号なし' });
           // 印刷する方がいない世帯・会社は印刷しない（会社・団体も同じ）
-          if (!members.length) flags.push({ text: skipped.length ? '全員が「印刷しない」' : company ? 'つながっている方なし' : '世帯員なし', strong: true });
+          if (!members.length) flags.push({ text: skipped.length ? '全員が「印刷しない」' : OREI ? '記録に個人がない' : company ? 'つながっている方なし' : '世帯員なし', strong: true });
           if (skipped.length && members.length) flags.push({ text: `印刷しない：${skipped.map((p) => `${p.sei}　${p.mei}`).join('・')}` });
           const recentDead = all.filter((p) => p.dead && p.deadDate && p.deadDate >= aYearAgo);
           if (recentDead.length) flags.push({ text: `喪中かも（${recentDead.map((p) => p.mei).join('・')}様 ${recentDead[0].deadDate}）`, strong: true });
