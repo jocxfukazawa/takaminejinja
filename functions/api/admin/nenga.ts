@@ -1,7 +1,7 @@
 /**
  * 年賀状の宛名づくり（/admin/nenga/）のために、台帳の3つの表を読んで返す（神社の方だけ）。
  *
- *   GET /api/admin/nenga?part=ledger&from=2024-01-01&offset=…  御祈祷・御供（その日以降の行）の世帯ID・個人ID
+ *   GET /api/admin/nenga?part=ledger&from=2024-01-01&to=…&offset=…  御祈祷・御供（from〜to の行。to は省ける）の日・世帯ID・個人ID・種類・御祈祷内容
  *   GET /api/admin/nenga?part=person&offset=…                  個人（姓・名・生年月日・続柄・死去・印刷しない・世帯ID）
  *   GET /api/admin/nenga?part=house&offset=…                   世帯・会社（名前・種類・郵便番号・住所・建物名等）
  *
@@ -27,15 +27,24 @@ const json = (body: unknown, status = 200) =>
 
 const PAGES = 12;
 const str = (v: unknown) => (Array.isArray(v) ? v.join('、') : v == null ? '' : String(v)).trim();
+/** 選択肢の値（複数選択は配列、文字は「、」などで分ける） */
+const vals = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null ? [] : String(v).split(/[、,，\n]/))
+    .map((x) => (typeof x === 'object' && x && 'name' in x ? String((x as { name: unknown }).name) : String(x)).trim())
+    .filter((x) => x && !/^rec\w+$/.test(x));
 const ids = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === 'string' && /^rec\w+$/.test(x)) : []);
 
 /** 表ごとの読み方。optional の項目は、表になければ外して読み直す */
 const PARTS = {
   ledger: {
     table: (env: Env) => env.AIRTABLE_LEDGER_TABLE || '御祈祷・御供',
-    fields: ['御祈祷・御供日', '世帯ID', '個人ID'],
-    optional: [] as string[],
-    out: (r: AirtableRecord) => ({ d: str(r.fields['御祈祷・御供日']).slice(0, 10), h: ids(r.fields['世帯ID']), p: ids(r.fields['個人ID']) }),
+    // 種類は「種類」または「御祈祷・御供」の項目（どちらか、表にあるほう）。お礼状などで絞り込むのに使う
+    fields: ['御祈祷・御供日', '世帯ID', '個人ID', '種類', '御祈祷・御供', '御祈祷内容'],
+    optional: ['種類', '御祈祷・御供', '御祈祷内容'],
+    out: (r: AirtableRecord) => ({
+      d: str(r.fields['御祈祷・御供日']).slice(0, 10), h: ids(r.fields['世帯ID']), p: ids(r.fields['個人ID']),
+      k: [...vals(r.fields['種類']), ...vals(r.fields['御祈祷・御供'])], c: vals(r.fields['御祈祷内容']),
+    }),
   },
   person: {
     table: (env: Env) => env.AIRTABLE_PERSON_TABLE || '個人',
@@ -70,12 +79,16 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const part = PARTS[name as keyof typeof PARTS];
   let offset = url.searchParams.get('offset') ?? '';
   const from = url.searchParams.get('from') ?? '';
+  const to = url.searchParams.get('to') ?? '';
   if (name === 'ledger' && !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ ok: false, error: 'いつ以降の記録を見るかの指定が正しくありません。' }, 400);
+  if (name === 'ledger' && to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) return json({ ok: false, error: 'いつまでの記録を見るかの指定が正しくありません。' }, 400);
 
   const fields = [...part.fields];
   const params = () => ({
     'fields[]': fields,
-    ...(name === 'ledger' ? { filterByFormula: `AND({御祈祷・御供日}, NOT(IS_BEFORE({御祈祷・御供日}, '${from}')))` } : {}),
+    ...(name === 'ledger'
+      ? { filterByFormula: `AND({御祈祷・御供日}, NOT(IS_BEFORE({御祈祷・御供日}, '${from}'))${to ? `, NOT(IS_AFTER({御祈祷・御供日}, '${to}'))` : ''})` }
+      : {}),
   });
   const rows: unknown[] = [];
   try {
@@ -87,7 +100,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
           break;
         } catch (e) {
           // 表にない項目（続柄など）は外して読み直す
-          const missing = e instanceof AirtableError && e.type === 'UNKNOWN_FIELD_NAME' ? part.optional.find((f) => fields.includes(f) && e.message.includes(f)) : undefined;
+          const missing = e instanceof AirtableError && e.type === 'UNKNOWN_FIELD_NAME' ? part.optional.find((f) => fields.includes(f) && e.message.includes(`"${f}"`)) : undefined;
           if (!missing) throw e;
           fields.splice(fields.indexOf(missing), 1);
         }

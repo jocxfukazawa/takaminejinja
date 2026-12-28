@@ -12,12 +12,17 @@
  * 自分で付け外ししたチェックと、位置の調整は、このパソコンのブラウザに覚えておく（読み込み直しても、開き直しても残る）。
  * 前に読み込んだときと宛名・住所が変わった世帯には「前と変わった」の印を付ける。
  * Airtable の表は読むだけで、書き換えない。
+ *
+ * ?mode=orei は「お礼状など」：日付（いつから・いつまで）と、台帳の種類・御祈祷内容を選んで、筆まめ用の CSV だけを出す。
+ * 世帯の選び方・名前の並び・印刷しない方の扱いは年賀状と同じ。チェックの覚え方は年賀状とは別。
  */
 const thisYear = new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
 const thisMonth = new Date(Date.now() + 9 * 3600e3).getUTCMonth() + 1;
 // 年末に作るときは、来年の年賀状。3年分（例：令和9年の年賀状なら、令和6年1月1日以降）
 const defaultFrom = thisMonth >= 10 ? thisYear - 2 : thisYear - 3;
 const years = Array.from({ length: 10 }, (_, i) => thisYear - i);
+const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const monthAgo = new Date(Date.now() + 9 * 3600e3 - 31 * 86400e3).toISOString().slice(0, 10);
 const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 2018}年` : `平成${y - 1988}年`);
 ---
 <!doctype html>
@@ -53,6 +58,16 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     .list tr.is-off td { color: #999; }
     .flag { display: inline-block; margin: 0 4px 2px 0; padding: 1px 6px; border-radius: 3px; background: #fff1d6; color: #8a5a00; font-size: 12px; }
     .flag.is-strong { background: #ffe0e0; color: #b00; }
+    .mode { margin: 0 0 10px; }
+    .mode a { margin-right: 14px; color: #06c; }
+    .mode a.is-current { color: #111; font-weight: 700; text-decoration: none; }
+    .orei-only { display: none !important; }
+    body.is-orei .orei-only:not([hidden]) { display: flex !important; }
+    body.is-orei span.orei-only, body.is-orei label.orei-only { display: inline !important; }
+    body.is-orei .nenga-only { display: none !important; }
+    .filters { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+    .filters strong { margin-right: 4px; }
+    .controls input[type=date] { padding: 4px 6px; font: inherit; }
     .cards { display: flex; flex-wrap: wrap; gap: 16px; padding: 20px; }
     .card-wrap { display: none; }
     .show-preview .card-wrap { display: block; }
@@ -90,8 +105,16 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
 </head>
 <body>
   <div class="controls">
-    <h1>年賀状の宛名</h1>
-    <div class="row">
+    <h1 id="title">年賀状の宛名</h1>
+    <p class="mode"><a href="./" id="mode-nenga">年賀状</a><a href="./?mode=orei" id="mode-orei">お礼状など（CSV だけ）</a></p>
+    <div class="row orei-only">
+      <label><input type="date" id="orei-from" value={monthAgo} /> から</label>
+      <label><input type="date" id="orei-to" value={today} /> までに、御祈祷・御供の記録がある世帯・会社</label>
+      <button type="button" id="load-orei">読み込む</button>
+    </div>
+    <div class="row orei-only" id="filter-kind-row" hidden><div class="filters" id="filter-kind"></div></div>
+    <div class="row orei-only" id="filter-content-row" hidden><div class="filters" id="filter-content"></div></div>
+    <div class="row nenga-only">
       <label>
         <select id="from">
           {years.map((y) => <option value={y} selected={y === defaultFrom}>{reiwa(y)}（{y}年）</option>)}
@@ -102,6 +125,8 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     </div>
     <div class="row">
       <label><input type="checkbox" id="opt-company" checked /> 会社・団体も送る</label>
+    </div>
+    <div class="row nenga-only">
       <label><input type="checkbox" id="opt-from" checked /> 差出人（高嶺神社）を印刷する</label>
       <label>字の形：<select id="opt-font">
         <option value="kai">楷書体（パソコンの楷書体。なければ楷書風）</option>
@@ -113,16 +138,16 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       <label>位置の調整：右へ <input type="number" id="dx" value="0" step="0.5" /> mm　下へ <input type="number" id="dy" value="0" step="0.5" /> mm</label>
     </div>
     <div class="row">
-      <label><input type="checkbox" id="opt-preview" /> はがきの見本を画面に出す</label>
-      <label><input type="checkbox" id="opt-zipbox" /> 見本に郵便番号の枠の位置を出す</label>
+      <label class="nenga-only"><input type="checkbox" id="opt-preview" /> はがきの見本を画面に出す</label>
+      <label class="nenga-only"><input type="checkbox" id="opt-zipbox" /> 見本に郵便番号の枠の位置を出す</label>
       <label><input type="checkbox" id="opt-flagged" /> 印のある世帯だけを一覧に出す</label>
       <button type="button" id="all-on" disabled>全部チェック</button>
       <button type="button" id="reset" disabled>チェックを最初に戻す</button>
       <button type="button" id="csv" disabled>筆まめ用の CSV を保存</button>
-      <button type="button" class="print" id="print" disabled>チェックした世帯を印刷</button>
+      <button type="button" class="print nenga-only" id="print" disabled>チェックした世帯を印刷</button>
     </div>
     <p class="status" id="status">年を選んで「読み込む」を押してください。</p>
-    <p class="note screen-only">印刷するときは、用紙を「はがき（100×148mm）」、余白を「なし」、倍率を「100%」にしてください。最初は普通のはがきに1枚だけ試し刷りし、ずれていれば「位置の調整」で直してください。</p>
+    <p class="note screen-only nenga-only">印刷するときは、用紙を「はがき（100×148mm）」、余白を「なし」、倍率を「100%」にしてください。最初は普通のはがきに1枚だけ試し刷りし、ずれていれば「位置の調整」で直してください。</p>
   </div>
 
   <div class="list" id="list" hidden>
@@ -135,7 +160,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
   <div class="cards" id="cards"></div>
 
   <script>
-    type Ledger = { d: string; h: string[]; p: string[] };
+    type Ledger = { d: string; h: string[]; p: string[]; k?: string[]; c?: string[] };
     type Person = { id: string; sei: string; mei: string; birth: string; rel: string; noPrint: boolean; dead: boolean; deadDate: string; h: string[] };
     type House = { id: string; name: string; kind: string; zip: string; address: string; building: string };
     type Entry = {
@@ -151,14 +176,23 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       status.classList.toggle('is-error', error);
     };
     let entries: Entry[] = [];
+    // お礼状など（?mode=orei）：CSV だけ。チェックの覚え方は年賀状とは別
+    const OREI = new URLSearchParams(location.search).get('mode') === 'orei';
+    document.body.classList.toggle('is-orei', OREI);
+    $(OREI ? 'mode-orei' : 'mode-nenga').classList.add('is-current');
+    if (OREI) {
+      $('title').textContent = 'お礼状などの宛名（CSV）';
+      document.title = 'お礼状などの宛名 - 高嶺神社';
+      setStatus('日付を選んで「読み込む」を押してください。読み込んだあと、種類や御祈祷内容で絞り込めます。');
+    }
 
     // ── Airtable から読む（1回に約1200行ずつ。続きがあれば読み続ける） ──
-    async function readAll<T>(part: string, from = '') {
+    async function readAll<T>(part: string, from = '', to = '') {
       const rows: T[] = [];
       let offset = '';
       let missing: string[] = [];
       do {
-        const q = new URLSearchParams({ part, ...(from ? { from } : {}), ...(offset ? { offset } : {}) });
+        const q = new URLSearchParams({ part, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(offset ? { offset } : {}) });
         const res = await fetch(`/api/admin/nenga?${q}`, { cache: 'no-store', credentials: 'same-origin' });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; rows?: T[]; offset?: string; missing?: string[] };
         if (!res.ok || !data.ok) throw new Error(data.error || (res.status === 403 ? 'ログインが切れました。ページを再読み込みしてください。' : `読み込めませんでした（${res.status}）`));
@@ -239,13 +273,72 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     };
 
     // ── 読み込み ──
-    $('load').addEventListener('click', async () => {
-      const button = $<HTMLButtonElement>('load');
+    type Loaded<T> = { rows: T[]; missing: string[] };
+    let raw: { ledger: Loaded<Ledger>; people: Loaded<Person>; houses: Loaded<House> } | null = null;
+    const EMPTY = '（空）';
+    const kindsOf = (r: Ledger) => (r.k?.length ? r.k : [EMPTY]);
+    const contentsOf = (r: Ledger) => (r.c?.length ? r.c : [EMPTY]);
+    async function fetchAll(from: string, to: string, button: HTMLButtonElement) {
       button.disabled = true;
       try {
-        const year = $<HTMLSelectElement>('from').value;
-        const from = `${year}-01-01`;
-        const [ledger, people, houses] = [await readAll<Ledger>('ledger', from), await readAll<Person>('person'), await readAll<House>('house')];
+        raw = { ledger: await readAll<Ledger>('ledger', from, to), people: await readAll<Person>('person'), houses: await readAll<House>('house') };
+        if (OREI) renderFilters();
+        build();
+      } catch (e) {
+        setStatus((e as Error).message, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+    $('load').addEventListener('click', () => fetchAll(`${$<HTMLSelectElement>('from').value}-01-01`, '', $<HTMLButtonElement>('load')));
+    $('load-orei').addEventListener('click', () => {
+      const from = $<HTMLInputElement>('orei-from').value;
+      const to = $<HTMLInputElement>('orei-to').value;
+      if (!from) return setStatus('「いつから」の日付を選んでください。', true);
+      if (to && to < from) return setStatus('「いつまで」が「いつから」より前になっています。', true);
+      fetchAll(from, to, $<HTMLButtonElement>('load-orei'));
+    });
+    /** お礼状など：読み込んだ記録の種類・御祈祷内容を、件数つきのチェックにする（最初は全部チェック） */
+    function renderFilters() {
+      const count = (pick: (r: Ledger) => string[]) => {
+        const m = new Map<string, number>();
+        for (const r of raw!.ledger.rows) for (const v of new Set(pick(r))) m.set(v, (m.get(v) ?? 0) + 1);
+        return [...m.entries()].sort((a, b) => Number(a[0] === EMPTY) - Number(b[0] === EMPTY) || b[1] - a[1]);
+      };
+      const draw = (id: string, label: string, list: [string, number][]) => {
+        $(`${id}-row`).hidden = !list.length || (list.length === 1 && list[0][0] === EMPTY);
+        $(id).innerHTML = `<strong>${label}：</strong>` + list.map(([v, n]) => `<label><input type="checkbox" data-v="${esc(v)}" checked /> ${esc(v)}（${n}）</label>`).join('')
+          + `<button type="button" data-all="1">全部</button><button type="button" data-all="0">なし</button>`;
+      };
+      draw('filter-kind', '種類', count(kindsOf));
+      draw('filter-content', '御祈祷内容', count(contentsOf));
+    }
+    const checkedValues = (id: string) => {
+      const row = $(`${id}-row`);
+      if (row.hidden) return null; // 絞り込みなし
+      return new Set([...$(id).querySelectorAll<HTMLInputElement>('input[data-v]')].filter((i) => i.checked).map((i) => i.dataset.v!));
+    };
+    for (const id of ['filter-kind', 'filter-content']) {
+      $(id).addEventListener('change', () => build());
+      $(id).addEventListener('click', (ev) => {
+        const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-all]');
+        if (!b) return;
+        $(id).querySelectorAll<HTMLInputElement>('input[data-v]').forEach((i) => (i.checked = b.dataset.all === '1'));
+        build();
+      });
+    }
+
+    /** 読み込んだ記録から、宛名の一覧を作る（お礼状などは、選んだ種類・御祈祷内容の記録だけ） */
+    function build() {
+      if (!raw) return;
+      {
+        const { people, houses } = raw;
+        const kinds = OREI ? checkedValues('filter-kind') : null;
+        const contents = OREI ? checkedValues('filter-content') : null;
+        const ledger = {
+          ...raw.ledger,
+          rows: raw.ledger.rows.filter((r) => (!kinds || kindsOf(r).some((v) => kinds.has(v))) && (!contents || contentsOf(r).some((v) => contents.has(v)))),
+        };
         const houseById = new Map(houses.rows.map((h) => [h.id, h]));
         const personById = new Map(people.rows.map((p) => [p.id, p]));
         const isCompany = (h?: House) => !!h && /会社|団体/.test(h.kind);
@@ -290,7 +383,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           if (skipped.length && members.length) flags.push({ text: `印刷しない：${skipped.map((p) => `${p.sei}　${p.mei}`).join('・')}` });
           const recentDead = all.filter((p) => p.dead && p.deadDate && p.deadDate >= aYearAgo);
           if (recentDead.length) flags.push({ text: `喪中かも（${recentDead.map((p) => p.mei).join('・')}様 ${recentDead[0].deadDate}）`, strong: true });
-          if (members.length > 6) flags.push({ text: `${members.length}名（はがきに入るか確認）` });
+          if (!OREI && members.length > 6) flags.push({ text: `${members.length}名（はがきに入るか確認）` });
           let columns = toColumns(members);
           if (company) columns = [{ head: '', tail: house.name, sama: members.length ? '' : '御中' }, ...members.map((p) => ({ head: '', tail: `${p.sei}　${p.mei}`.trim(), sama: '様' }))];
           const auto = !!house.address && members.length > 0;
@@ -307,9 +400,9 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         for (const list of byAddr.values()) {
           if (list.length > 1) list.forEach((e) => e.flags.push({ text: `同じ住所が${list.length}件（${list.map((x) => x.house.name).join('・')}）` }));
         }
-        // 自分で付け外ししたチェックを戻し、前に読み込んだときと宛名・住所が変わった世帯に印を付ける
+        // 自分で付け外ししたチェックを戻し、前に読み込んだときと宛名・住所が変わった世帯に印を付ける（年賀状だけ）
         const choice = loadChoice();
-        const prev = load<Record<string, string>>(KEY_SNAP);
+        const prev = OREI ? null : load<Record<string, string>>(KEY_SNAP);
         const snap: Record<string, string> = {};
         let changed = 0;
         let added = 0;
@@ -326,7 +419,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
             added++;
           }
         }
-        save(KEY_SNAP, snap);
+        if (!OREI) save(KEY_SNAP, snap);
         entries.sort((a, b) => Number(a.company) - Number(b.company) || a.house.zip.localeCompare(b.house.zip) || a.house.address.localeCompare(b.house.address));
         const notes = [
           `御祈祷・御供の記録 ${ledger.rows.length}行から、世帯 ${entries.filter((e) => !e.company).length}件・会社・団体 ${entries.filter((e) => e.company).length}件が見つかりました。`,
@@ -336,16 +429,16 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           ...(people.missing.includes('印刷しない') ? ['個人の表に「印刷しない」の項目が見つからないので、その項目は見ていません。'] : []),
           ...(prev ? [`前に読み込んだときから、宛名・住所が変わった世帯 ${changed}件、新しく入った世帯 ${added}件（「印のある世帯だけ」で確かめられます）。`] : []),
           ...(Object.keys(choice).length ? [`前に付け外ししたチェック ${Object.keys(choice).length}件を、そのまま戻しました。`] : []),
-          '印のある世帯を確かめ、送らない世帯のチェックを外してから印刷してください。チェックは、このパソコンに覚えておきます。',
+          ...(OREI && ledger.rows.length < raw.ledger.rows.length ? [`（読み込んだ記録 ${raw.ledger.rows.length}行のうち、選んだ種類・御祈祷内容の ${ledger.rows.length}行）`] : []),
+          ...(OREI && raw.ledger.missing.includes('種類') && raw.ledger.missing.includes('御祈祷・御供') ? ['御祈祷・御供の表に「種類」の項目が見つからないので、種類では絞り込めません。'] : []),
+          OREI
+            ? '印のある世帯を確かめ、送らない世帯のチェックを外してから「筆まめ用の CSV を保存」を押してください。チェックは、このパソコンに覚えておきます。'
+            : '印のある世帯を確かめ、送らない世帯のチェックを外してから印刷してください。チェックは、このパソコンに覚えておきます。',
         ];
         setStatus(notes.join('\n'));
         render();
-      } catch (e) {
-        setStatus((e as Error).message, true);
-      } finally {
-        button.disabled = false;
       }
-    });
+    }
 
     // ── 一覧 ──
     const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -370,7 +463,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       renderCards();
     }
     // ── このパソコンに覚えておくもの（自分で付け外ししたチェック、前に読み込んだ内容、位置の調整） ──
-    const KEY_CHOICE = 'nenga-choice';
+    const KEY_CHOICE = OREI ? 'orei-choice' : 'nenga-choice';
     const KEY_SNAP = 'nenga-snap';
     const KEY_OFFSET = 'nenga-offset';
     function load<T>(key: string): T | null {
@@ -503,7 +596,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       const csv = '\ufeff' + [head, ...lines].map((r) => r.map(q).join(',')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = `nenga_fudemame_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `${OREI ? 'orei' : 'nenga'}_fudemame_${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.append(a);
       a.click();
       a.remove();
