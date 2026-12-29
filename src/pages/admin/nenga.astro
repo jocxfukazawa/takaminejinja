@@ -374,36 +374,54 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       const [y, mo, da] = birth.split('-').map(Number);
       return d.getFullYear() - y - (d.getMonth() + 1 < mo || (d.getMonth() + 1 === mo && d.getDate() < da) ? 1 : 0);
     };
-    type ObitHit = { person: Person; entry: Entry; obit: Obit; level: string };
+    /**
+     * 照らし合わせる相手は、個人の表の全員（今回の宛名に入っていない方、「死去」にチェックのある方も）。
+     *   - 死去のチェック済み → 確かめるだけ（宛名には入っていない）
+     *   - まだで、今回の宛名に入っている → その世帯に印「お悔やみ欄」
+     *   - まだで、今回の宛名には入っていない → 一覧にだけ出す（来年以降のために、死去のチェックを付けておくとよい）
+     */
+    type ObitHit = { person: Person; house?: House; entry?: Entry; obit: Obit; level: string; state: 'onCard' | 'notCard' | 'dead' };
     let lastHits: ObitHit[] = [];
     function matchObituaries(list: Entry[]) {
       const obits = parseObits($<HTMLTextAreaElement>('okuyami').value);
       const hits: ObitHit[] = [];
-      for (const e of list) {
-        for (const p of e.members) {
-          const key = nameKey(p.sei + p.mei);
-          for (const o of obits) {
-            const ok = nameKey(o.name);
-            if (!(o.partial ? key.startsWith(ok) : key === ok)) continue;
-            const ageOk = o.age === null || !p.birth ? null : Math.abs(ageAt(p.birth, issueDate(o.issue)) - o.age) <= 1;
-            const areaKey = nameKey(o.area);
-            const areaOk = areaKey ? nameKey(e.house.address + e.house.building).includes(areaKey) : null;
-            const word = (v: boolean | null) => (v === null ? '分からない' : v ? '合う' : '違う');
-            const detail = `年齢は${word(ageOk)}・地区は${word(areaOk)}`;
-            const level = ageOk === false ? `別の方かも（${detail}）` : ageOk && areaOk ? `ほぼ同じ方（${detail}）` : ageOk || areaOk ? `同じ方かも（${detail}）` : `同じ名前（${detail}）`;
-            hits.push({ person: p, entry: e, obit: o, level });
-            e.flags.unshift({ text: `お悔やみ欄：${p.sei}　${p.mei}（${[o.issue, o.age !== null ? `${o.age}歳` : '', o.area].filter(Boolean).join('・')}）${level}`, strong: ageOk !== false });
-          }
+      if (!raw) return hits;
+      const houseById = new Map(raw.houses.rows.map((h) => [h.id, h]));
+      const entryOf = new Map<string, Entry>();
+      for (const e of list) for (const p of e.members) entryOf.set(p.id, e);
+      for (const p of raw.people.rows) {
+        const key = nameKey(p.sei + p.mei);
+        if (!key) continue;
+        for (const o of obits) {
+          const ok = nameKey(o.name);
+          if (!(o.partial ? key.startsWith(ok) : key === ok)) continue;
+          const entry = entryOf.get(p.id);
+          // 住所は、宛名の世帯 → その方の世帯（会社・団体でない方を先に）の順で使う
+          const houses = p.h.map((id) => houseById.get(id)).filter((h): h is House => !!h);
+          const house = entry?.house ?? houses.find((h) => !/会社|団体/.test(h.kind)) ?? houses[0];
+          const ageOk = o.age === null || !p.birth ? null : Math.abs(ageAt(p.birth, issueDate(o.issue)) - o.age) <= 1;
+          const areaKey = nameKey(o.area);
+          const areaOk = areaKey && house ? nameKey(house.address + house.building).includes(areaKey) : null;
+          const word = (v: boolean | null) => (v === null ? '分からない' : v ? '合う' : '違う');
+          const detail = `年齢は${word(ageOk)}・地区は${word(areaOk)}`;
+          const level = ageOk === false ? `別の方かも（${detail}）` : ageOk && areaOk ? `ほぼ同じ方（${detail}）` : ageOk || areaOk ? `同じ方かも（${detail}）` : `同じ名前（${detail}）`;
+          const state = p.dead ? 'dead' : entry ? 'onCard' : 'notCard';
+          hits.push({ person: p, house, entry, obit: o, level, state });
+          if (entry) entry.flags.unshift({ text: `お悔やみ欄：${p.sei}　${p.mei}（${[o.issue, o.age !== null ? `${o.age}歳` : '', o.area].filter(Boolean).join('・')}）${level}`, strong: ageOk !== false });
         }
       }
       lastHits = hits;
-      const order = (h: ObitHit) => (h.level.startsWith('ほぼ') ? 0 : h.level.startsWith('同じ方') ? 1 : h.level.startsWith('同じ名前') ? 2 : 3);
-      hits.sort((a, b) => order(a) - order(b));
+      const levelOrder = (h: ObitHit) => (h.level.startsWith('ほぼ') ? 0 : h.level.startsWith('同じ方') ? 1 : h.level.startsWith('同じ名前') ? 2 : 3);
+      const stateOrder = { onCard: 0, notCard: 1, dead: 2 };
+      hits.sort((a, b) => stateOrder[a.state] - stateOrder[b.state] || levelOrder(a) - levelOrder(b));
+      const stateText = { onCard: 'まだ（今回の宛名に入っている）', notCard: 'まだ（今回の宛名には入っていない）', dead: '済み' };
+      const n = (st: ObitHit['state']) => hits.filter((h) => h.state === st).length;
+      const matched = new Set(hits.map((h) => h.obit));
       $('okuyami-result').innerHTML = !obits.length
         ? ''
-        : `<p>お悔やみ欄 ${obits.length}人のうち、宛名に同じ名前の方が <strong>${hits.length}人</strong>${hits.length ? '' : '（いません）'}。</p>`
-          + (hits.length ? `<table><thead><tr><th>宛名の方</th><th>世帯・会社</th><th>生年月日</th><th>お悔やみ欄</th><th>判定</th></tr></thead><tbody>${hits.map((h) => `<tr><td>${esc(h.person.sei)}　${esc(h.person.mei)}</td><td>${esc(h.entry.house.name)}<br><span class="note">${esc(h.entry.house.address)}</span></td><td>${esc(h.person.birth || '（なし）')}</td><td>${esc(h.obit.name)}${h.obit.partial ? '…' : ''}　${h.obit.age ?? ''}歳　${esc(h.obit.area)}<br><span class="note">${esc(h.obit.issue)}</span></td><td>${esc(h.level)}</td></tr>`).join('')}</tbody></table><p class="note">亡くなった方と確かめられたら、Airtable の個人の表で「死去」にチェックを付けてから、もう一度「読み込む」を押してください。</p>` : '');
-      return hits;
+        : `<p>お悔やみ欄 ${obits.length}人のうち、個人の表に同じ名前の方が <strong>${hits.length}人</strong>（死去のチェックがまだで今回の宛名に入っている方 <strong>${n('onCard')}人</strong>・まだで今回の宛名には入っていない方 ${n('notCard')}人・死去のチェック済み ${n('dead')}人）。個人の表に同じ名前の方がいないお悔やみ欄の方は ${obits.filter((o) => !matched.has(o)).length}人。</p>`
+          + (hits.length ? `<table><thead><tr><th>個人の表の方</th><th>世帯・会社</th><th>生年月日</th><th>お悔やみ欄</th><th>判定</th><th>死去のチェック</th></tr></thead><tbody>${hits.map((h) => `<tr><td>${esc(h.person.sei)}　${esc(h.person.mei)}</td><td>${esc(h.house?.name ?? '（世帯なし）')}<br><span class="note">${esc(h.house?.address ?? '')}</span></td><td>${esc(h.person.birth || '（なし）')}</td><td>${esc(h.obit.name)}${h.obit.partial ? '…' : ''}　${h.obit.age ?? ''}歳　${esc(h.obit.area)}<br><span class="note">${esc(h.obit.issue)}</span></td><td>${esc(h.level)}</td><td>${h.state === 'dead' ? '済み' : `<strong>${stateText[h.state]}</strong>`}</td></tr>`).join('')}</tbody></table><p class="note">亡くなった方と確かめられたら、Airtable の個人の表で「死去」にチェックを付けてから、もう一度「読み込む」を押してください。</p>` : '');
+      return hits.filter((h) => h.state === 'onCard');
     }
     // 広報誌の PDF を町のサイトから取ってきて（/api/admin/kouhou が中継）、お悔やみ欄を読み取る
     $('kouhou-read').addEventListener('click', async () => {
@@ -572,7 +590,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         if (!OREI) save(KEY_SNAP, snap);
         entries.sort((a, b) => Number(a.company) - Number(b.company) || a.house.zip.localeCompare(b.house.zip) || a.house.address.localeCompare(b.house.address));
         const notes = [
-          ...(obitHits.length ? [`お悔やみ欄と同じ名前の方が、宛名に ${obitHits.length}人います（下の「お悔やみ欄と照らし合わせる」に一覧）。`] : []),
+          ...(obitHits.length ? [`お悔やみ欄と同じ名前で、死去のチェックがまだの方が、宛名に ${obitHits.length}人います（下の「お悔やみ欄と照らし合わせる」に一覧）。`] : []),
           `御祈祷・御供の記録 ${ledger.rows.length}行から、世帯 ${entries.filter((e) => !e.company).length}件・会社・団体 ${entries.filter((e) => e.company).length}件が見つかりました。`,
           ...(noHouse ? [`世帯につながっていない記録が ${noHouse}行ありました（宛名には入りません）。`] : []),
           ...(people.missing.includes('続柄') ? ['個人の表に「続柄」の項目がないので、名前は年上の順に並べています。'] : []),
