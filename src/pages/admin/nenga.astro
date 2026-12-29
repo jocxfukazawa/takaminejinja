@@ -13,6 +13,9 @@
  * 前に読み込んだときと宛名・住所が変わった世帯には「前と変わった」の印を付ける。
  * Airtable の表は読むだけで、書き換えない。
  *
+ * 「お悔やみ欄と照らし合わせる」：広報誌のお悔やみ欄の名前（1行に「氏名,年齢,地区,号」）を貼ると、宛名に名前のある方と
+ * 同じ名前の方に印を付ける（年齢・地区も合えば「ほぼ同じ方」）。貼った名前はこのパソコンにだけ覚え、どこにも送らない。
+ *
  * ?mode=orei は「お礼状など」：日付（いつから・いつまで）と、台帳の種類・御祈祷内容を選んで、筆まめ用の CSV だけを出す。
  * 宛名は世帯員全員ではなく、選んだ記録の「個人ID」の方（御祈祷・御供をしてくださった方）だけ。同じ世帯の方が何人かいれば1行に連名。
  * 名前の並び・印刷しない方の扱いは年賀状と同じ。チェックの覚え方は年賀状とは別。
@@ -66,6 +69,11 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     body.is-orei .orei-only:not([hidden]) { display: flex !important; }
     body.is-orei span.orei-only, body.is-orei label.orei-only { display: inline !important; }
     body.is-orei .nenga-only { display: none !important; }
+    .okuyami { margin-top: 10px; }
+    .okuyami summary { cursor: pointer; color: #06c; }
+    .okuyami textarea { display: block; width: 100%; max-width: 640px; margin: 6px 0; font: inherit; font-size: 13px; }
+    .okuyami table { margin-top: 8px; border-collapse: collapse; font-size: 13px; }
+    .okuyami th, .okuyami td { padding: 3px 8px; border-bottom: 1px solid #e3e3e3; text-align: left; }
     .filters { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
     .filters strong { margin-right: 4px; }
     .controls input[type=date] { padding: 4px 6px; font: inherit; }
@@ -148,6 +156,13 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       <button type="button" class="print nenga-only" id="print" disabled>チェックした世帯を印刷</button>
     </div>
     <p class="status" id="status">年を選んで「読み込む」を押してください。</p>
+    <details class="okuyami" id="okuyami-box">
+      <summary>お悔やみ欄と照らし合わせる（亡くなった方が宛名に残っていないか）</summary>
+      <p class="note">広報誌のお悔やみ欄の方を、1行に1人「氏名,年齢,地区,号」の形で貼り、「照らし合わせる」を押してください（年齢・地区・号は省けます）。宛名に名前のある方と同じ名前の方に、印「お悔やみ欄」が付きます。貼った名前は、このパソコンにだけ覚えておきます。</p>
+      <textarea id="okuyami" rows="6" placeholder="山本忠孝,86,大枝新,令和8年4月号"></textarea>
+      <button type="button" id="okuyami-run">照らし合わせる</button>
+      <div id="okuyami-result"></div>
+    </details>
     <p class="note screen-only nenga-only">印刷するときは、用紙を「はがき（100×148mm）」、余白を「なし」、倍率を「100%」にしてください。最初は普通のはがきに1枚だけ試し刷りし、ずれていれば「位置の調整」で直してください。</p>
   </div>
 
@@ -329,6 +344,68 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
       });
     }
 
+    // ── お悔やみ欄と照らし合わせる ──
+    // 戸籍の字と、ふだんの字の違い（髙と高など）は同じとみなす
+    const ITAIJI: Record<string, string> = { 髙: '高', 﨑: '崎', 嵜: '崎', 德: '徳', 惠: '恵', 壽: '寿', 國: '国', 關: '関', 澤: '沢', 濱: '浜', 邊: '辺', 邉: '辺', 廣: '広', 齋: '斉', 齊: '斉', 斎: '斉', 榮: '栄', 實: '実', 眞: '真', 淺: '浅', 藏: '蔵', 豐: '豊', 禮: '礼', 龍: '竜', 瀨: '瀬', 櫻: '桜', 冨: '富', 嶋: '島', 嶌: '島', 峯: '峰', 埜: '野', 槇: '槙', 塚: '塚', 條: '条', 兒: '児', 圓: '円', 會: '会', 傳: '伝', 隆: '隆', 曻: '昇', 𠖱: '冴' };
+    const nameKey = (t: string) => [...t.normalize('NFKC').replace(/[\s　]/g, '')].map((c) => ITAIJI[c] ?? c).join('');
+    type Obit = { name: string; age: number | null; area: string; issue: string; partial: boolean };
+    const parseObits = (text: string): Obit[] =>
+      text.split(/\r?\n/).map((l) => l.split(/[,，\t]/).map((x) => x.trim())).filter((c) => c[0]).map(([name, age, area, issue]) => {
+        const partial = /[？?]$/.test(name);
+        return { name: name.replace(/[？?]$/, ''), age: age && /^\d+$/.test(age.normalize('NFKC')) ? Number(age.normalize('NFKC')) : null, area: area ?? '', issue: issue ?? '', partial };
+      });
+    /** 号（令和8年5月号など）から、亡くなったころの日（その号の前の月）を出す。分からなければ今日 */
+    const issueDate = (issue: string) => {
+      const m = issue.normalize('NFKC').match(/(令和|R)?\s*(\d+|元)\s*年\s*(\d+)\s*月/);
+      if (!m) return new Date();
+      const y = (m[2] === '元' ? 1 : Number(m[2])) + (m[1] || Number(m[2]) < 100 ? 2018 : 0);
+      return new Date(y, Number(m[3]) - 2, 15);
+    };
+    const ageAt = (birth: string, d: Date) => {
+      const [y, mo, da] = birth.split('-').map(Number);
+      return d.getFullYear() - y - (d.getMonth() + 1 < mo || (d.getMonth() + 1 === mo && d.getDate() < da) ? 1 : 0);
+    };
+    type ObitHit = { person: Person; entry: Entry; obit: Obit; level: string };
+    let lastHits: ObitHit[] = [];
+    function matchObituaries(list: Entry[]) {
+      const obits = parseObits($<HTMLTextAreaElement>('okuyami').value);
+      const hits: ObitHit[] = [];
+      for (const e of list) {
+        for (const p of e.members) {
+          const key = nameKey(p.sei + p.mei);
+          for (const o of obits) {
+            const ok = nameKey(o.name);
+            if (!(o.partial ? key.startsWith(ok) : key === ok)) continue;
+            const ageOk = o.age === null || !p.birth ? null : Math.abs(ageAt(p.birth, issueDate(o.issue)) - o.age) <= 1;
+            const areaKey = nameKey(o.area);
+            const areaOk = areaKey ? nameKey(e.house.address + e.house.building).includes(areaKey) : null;
+            const word = (v: boolean | null) => (v === null ? '分からない' : v ? '合う' : '違う');
+            const detail = `年齢は${word(ageOk)}・地区は${word(areaOk)}`;
+            const level = ageOk === false ? `別の方かも（${detail}）` : ageOk && areaOk ? `ほぼ同じ方（${detail}）` : ageOk || areaOk ? `同じ方かも（${detail}）` : `同じ名前（${detail}）`;
+            hits.push({ person: p, entry: e, obit: o, level });
+            e.flags.unshift({ text: `お悔やみ欄：${p.sei}　${p.mei}（${[o.issue, o.age !== null ? `${o.age}歳` : '', o.area].filter(Boolean).join('・')}）${level}`, strong: ageOk !== false });
+          }
+        }
+      }
+      lastHits = hits;
+      const order = (h: ObitHit) => (h.level.startsWith('ほぼ') ? 0 : h.level.startsWith('同じ方') ? 1 : h.level.startsWith('同じ名前') ? 2 : 3);
+      hits.sort((a, b) => order(a) - order(b));
+      $('okuyami-result').innerHTML = !obits.length
+        ? ''
+        : `<p>お悔やみ欄 ${obits.length}人のうち、宛名に同じ名前の方が <strong>${hits.length}人</strong>${hits.length ? '' : '（いません）'}。</p>`
+          + (hits.length ? `<table><thead><tr><th>宛名の方</th><th>世帯・会社</th><th>生年月日</th><th>お悔やみ欄</th><th>判定</th></tr></thead><tbody>${hits.map((h) => `<tr><td>${esc(h.person.sei)}　${esc(h.person.mei)}</td><td>${esc(h.entry.house.name)}<br><span class="note">${esc(h.entry.house.address)}</span></td><td>${esc(h.person.birth || '（なし）')}</td><td>${esc(h.obit.name)}${h.obit.partial ? '…' : ''}　${h.obit.age ?? ''}歳　${esc(h.obit.area)}<br><span class="note">${esc(h.obit.issue)}</span></td><td>${esc(h.level)}</td></tr>`).join('')}</tbody></table><p class="note">亡くなった方と確かめられたら、Airtable の個人の表で「死去」にチェックを付けてから、もう一度「読み込む」を押してください。</p>` : '');
+      return hits;
+    }
+    {
+      const saved = load<string>('okuyami-list');
+      if (saved) $<HTMLTextAreaElement>('okuyami').value = saved;
+      $('okuyami-run').addEventListener('click', () => {
+        save('okuyami-list', $<HTMLTextAreaElement>('okuyami').value);
+        if (raw) build();
+        else setStatus('先に「読み込む」を押してください。', true);
+      });
+    }
+
     /** 読み込んだ記録から、宛名の一覧を作る（お礼状などは、選んだ種類・御祈祷内容の記録だけ） */
     function build() {
       if (!raw) return;
@@ -408,6 +485,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         for (const list of byAddr.values()) {
           if (list.length > 1) list.forEach((e) => e.flags.push({ text: `同じ住所が${list.length}件（${list.map((x) => x.house.name).join('・')}）` }));
         }
+        const obitHits = matchObituaries(entries);
         // 自分で付け外ししたチェックを戻し、前に読み込んだときと宛名・住所が変わった世帯に印を付ける（年賀状だけ）
         const choice = loadChoice();
         const prev = OREI ? null : load<Record<string, string>>(KEY_SNAP);
@@ -430,6 +508,7 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
         if (!OREI) save(KEY_SNAP, snap);
         entries.sort((a, b) => Number(a.company) - Number(b.company) || a.house.zip.localeCompare(b.house.zip) || a.house.address.localeCompare(b.house.address));
         const notes = [
+          ...(obitHits.length ? [`お悔やみ欄と同じ名前の方が、宛名に ${obitHits.length}人います（下の「お悔やみ欄と照らし合わせる」に一覧）。`] : []),
           `御祈祷・御供の記録 ${ledger.rows.length}行から、世帯 ${entries.filter((e) => !e.company).length}件・会社・団体 ${entries.filter((e) => e.company).length}件が見つかりました。`,
           ...(noHouse ? [`世帯につながっていない記録が ${noHouse}行ありました（宛名には入りません）。`] : []),
           ...(people.missing.includes('続柄') ? ['個人の表に「続柄」の項目がないので、名前は年上の順に並べています。'] : []),
