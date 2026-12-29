@@ -158,7 +158,16 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
     <p class="status" id="status">年を選んで「読み込む」を押してください。</p>
     <details class="okuyami" id="okuyami-box">
       <summary>お悔やみ欄と照らし合わせる（亡くなった方が宛名に残っていないか）</summary>
-      <p class="note">広報誌のお悔やみ欄の方を、1行に1人「氏名,年齢,地区,号」の形で貼り、「照らし合わせる」を押してください（年齢・地区・号は省けます）。宛名に名前のある方と同じ名前の方に、印「お悔やみ欄」が付きます。貼った名前は、このパソコンにだけ覚えておきます。</p>
+      <div class="row">
+        <label>広報かみごおり
+          <select id="kouhou-year">
+            {years.map((y) => <option value={y}>{reiwa(y)}</option>)}
+          </select>
+          の1月号〜12月号から</label>
+        <button type="button" id="kouhou-read">お悔やみ欄を読み取る</button>
+        <span class="note" id="kouhou-status"></span>
+      </div>
+      <p class="note">読み取った方は下の欄に足され、そのまま照らし合わせます。何年分か読むときは、年を変えて続けて押してください。下の欄には手で書き足すこともできます（1行に1人「氏名,年齢,地区,号」。年齢・地区・号は省けます）。宛名に名前のある方と同じ名前の方に、印「お悔やみ欄」が付きます。貼った名前は、このパソコンにだけ覚えておきます。</p>
       <textarea id="okuyami" rows="6" placeholder="山本忠孝,86,大枝新,令和8年4月号"></textarea>
       <button type="button" id="okuyami-run">照らし合わせる</button>
       <div id="okuyami-result"></div>
@@ -396,6 +405,61 @@ const reiwa = (y: number) => (y >= 2019 ? `令和${y - 2018 === 1 ? '元' : y - 
           + (hits.length ? `<table><thead><tr><th>宛名の方</th><th>世帯・会社</th><th>生年月日</th><th>お悔やみ欄</th><th>判定</th></tr></thead><tbody>${hits.map((h) => `<tr><td>${esc(h.person.sei)}　${esc(h.person.mei)}</td><td>${esc(h.entry.house.name)}<br><span class="note">${esc(h.entry.house.address)}</span></td><td>${esc(h.person.birth || '（なし）')}</td><td>${esc(h.obit.name)}${h.obit.partial ? '…' : ''}　${h.obit.age ?? ''}歳　${esc(h.obit.area)}<br><span class="note">${esc(h.obit.issue)}</span></td><td>${esc(h.level)}</td></tr>`).join('')}</tbody></table><p class="note">亡くなった方と確かめられたら、Airtable の個人の表で「死去」にチェックを付けてから、もう一度「読み込む」を押してください。</p>` : '');
       return hits;
     }
+    // 広報誌の PDF を町のサイトから取ってきて（/api/admin/kouhou が中継）、お悔やみ欄を読み取る
+    $('kouhou-read').addEventListener('click', async () => {
+      const button = $<HTMLButtonElement>('kouhou-read');
+      const note = $('kouhou-status');
+      const year = Number($<HTMLSelectElement>('kouhou-year').value);
+      button.disabled = true;
+      try {
+        note.textContent = '号の一覧を読んでいます…';
+        const res = await fetch(`/api/admin/kouhou?year=${year}`, { cache: 'no-store', credentials: 'same-origin' });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; label?: string; issues?: { month: number; title: string; pdf: string }[] };
+        if (!res.ok || !data.ok) throw new Error(data.error || `号の一覧を読めませんでした（${res.status}）`);
+        const { readObituaries } = await import('../../lib/okuyami-pdf');
+        const area = $<HTMLTextAreaElement>('okuyami');
+        const have = new Set(area.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+        const added: string[] = [];
+        const problems: string[] = [];
+        let people = 0;
+        for (const issue of data.issues ?? []) {
+          const name = `${data.label}${issue.month}月号`;
+          note.textContent = `${name}を読んでいます…（ここまで ${people}人）`;
+          if (!issue.pdf) {
+            problems.push(`${name}（PDF が見つからない）`);
+            continue;
+          }
+          try {
+            const pdf = await fetch(`/api/admin/kouhou?pdf=${encodeURIComponent(issue.pdf)}`, { credentials: 'same-origin' });
+            if (!pdf.ok) throw new Error(String(pdf.status));
+            const found = await readObituaries(await pdf.arrayBuffer());
+            if (!found) {
+              problems.push(`${name}（お悔やみ欄が見つからない）`);
+              continue;
+            }
+            for (const o of found.list) {
+              people++;
+              const line = `${o.name},${o.age},${o.area},${name}`;
+              if (!have.has(line)) {
+                have.add(line);
+                added.push(line);
+              }
+            }
+          } catch (e) {
+            problems.push(`${name}（読めない：${(e as Error).message}）`);
+          }
+        }
+        area.value = [...area.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean), ...added].join('\n');
+        save('okuyami-list', area.value);
+        note.textContent = `${data.label}：${(data.issues ?? []).length}号から ${people}人を読み取りました（新しく足したのは ${added.length}人）。`
+          + (problems.length ? ` 読めなかった号：${problems.join('、')}` : '');
+        if (raw) build();
+      } catch (e) {
+        note.textContent = (e as Error).message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     {
       const saved = load<string>('okuyami-list');
       if (saved) $<HTMLTextAreaElement>('okuyami').value = saved;
