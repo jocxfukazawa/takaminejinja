@@ -41,6 +41,8 @@ export interface Sheet {
   zip: string;
   /** 住所と建物名（祝詞で読み上げやすいよう、建物名は改行して書く） */
   address: string[];
+  /** 住所のふりがな（郵便番号から。src/lib/address-kana.ts。sheets の API が入れる） */
+  addressKana?: string;
   tel: string;
 }
 

@@ -128,8 +128,8 @@ export function sheetHtml(s, copy) {
   parts.push(cell(74, 9, 12, 21, '氏　名', 'v label'));
   parts.push(cell(69, 9, 5, 21, 'ふりがな', 'v label', 'font-size:2.2mm;'));
   parts.push(cell(58, 9, 11, 21, '会社・団体<br>事業所名', 'v label', 'font-size:2.3mm;letter-spacing:0;'));
-  // 住所（下まで）
-  parts.push(cell(105, 30, 5, 126));
+  // 住所のふりがな（下まで。郵便番号から作った読み）
+  parts.push(cell(105, 30, 5, 126, kanaHtml(s.addressKana, 4.6, 120)));
   // 住所は祝詞で読み上げるので、欄に収まるかぎり大きく書く（建物名は改行して2列目に）
   parts.push(cell(91, 30, 14, 126,
     (() => {
@@ -183,6 +183,9 @@ const dateText = (s) => {
 };
 /** 1列に収まる字の大きさ（数字は2桁で1字ぶん） */
 const dateSize = (s, height) => Math.min(3.6, height / (14 + (s.time ? 6 : 0)) - 0.3).toFixed(2);
+/** 住所のふりがな（縦書き1列。長いときは小さくする） */
+const kanaHtml = (kana, width, height, max = 3.6) =>
+  kana ? `<div style="display:flex;justify-content:center;height:100%;padding:2mm 0;"><div class="v val" style="font-size:${fit([kana], width, height - 4, max, 1.1)}mm;line-height:1.1;">${esc(kana)}</div></div>` : '';
 /** 住所：1列に収まればつなげて、収まらなければ建物名を2列目に */
 const addressHtml = (address, width, height) => {
   const oneLine = [address.join('　')];
@@ -236,7 +239,7 @@ export function childSheetHtml(s, copy) {
     col(`${p}Kana`, centered(esc(s[p].kana), fit([s[p].kana], 5, 106, 3.6, 1.1), 'line-height:1.1;', '2mm 0'));
   }
   col('address', addressHtml(s.address, 11.4, BOTTOM - H - 7));
-  col('addressKana', '');
+  col('addressKana', kanaHtml(s.addressKana, 6, BOTTOM - H - 4, 4));
 
   // 左下：No.（紙の申込書の番号の欄なので空けておく）と初穂料（カード払いの方だけ金額。ほかは「円」だけ）
   parts.push(cell(0, NOTES_BOTTOM, 23.4, 10, '<span style="font-size:2.6mm;font-weight:700;">No.</span>', '', 'padding:2mm 1.5mm;'));

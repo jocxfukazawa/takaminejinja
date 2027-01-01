@@ -12,7 +12,32 @@
 
 import { accessUser, type AccessEnv } from '../../../src/lib/access';
 import { isConfigured, listRows, type AirtableEnv } from '../../../src/lib/airtable';
-import { addReceptionExtra, childFees, toChildSheets, toSheet } from '../../../src/lib/sheet';
+import { addReceptionExtra, childFees, toChildSheets, toSheet, type Sheet } from '../../../src/lib/sheet';
+import { addressKana, type ZipKanaFile } from '../../../src/lib/address-kana';
+
+type Env = AirtableEnv & AccessEnv & { ASSETS?: { fetch: typeof fetch } };
+
+/**
+ * 申込書の住所のふりがなを入れる（郵便番号の頭3桁ごとの読みのファイル public/zipkana/ から）。
+ * ファイルが読めなくても、ふりがなが空になるだけで印刷はできる
+ */
+async function addAddressKana(request: Request, env: Env, sheets: Pick<Sheet, 'zip' | 'address' | 'addressKana'>[]) {
+  const heads = [...new Set(sheets.map((s) => s.zip.replace(/\D/g, '')).filter((z) => z.length === 7).map((z) => z.slice(0, 3)))];
+  const files = new Map<string, ZipKanaFile | null>();
+  await Promise.all(heads.map(async (h) => {
+    try {
+      const url = new URL(`/zipkana/${h}.json`, request.url);
+      const res = env.ASSETS ? await env.ASSETS.fetch(url) : await fetch(url);
+      files.set(h, res.ok ? await res.json() : null);
+    } catch {
+      files.set(h, null);
+    }
+  }));
+  for (const s of sheets) {
+    const z = s.zip.replace(/\D/g, '');
+    s.addressKana = s.address[0] ? addressKana(z, s.address[0], files.get(z.slice(0, 3))) : '';
+  }
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -26,7 +51,7 @@ const FIELDS = [
   '御祈祷内容', '父母の名前', '腹帯のお祓い', '車名・ナンバー', '納入方法', '予約の初穂料合計', '初穂料',
 ];
 
-export const onRequestGet: PagesFunction<AirtableEnv & AccessEnv> = async ({ request, env }) => {
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!(await accessUser(request, env))) return json({ ok: false, error: 'ログインが必要です。' }, 403);
   if (!isConfigured(env)) return json({ ok: false, error: 'Airtable の設定がありません。' }, 500);
 
@@ -67,6 +92,7 @@ export const onRequestGet: PagesFunction<AirtableEnv & AccessEnv> = async ({ req
       if (fee) written.add(s.no);
       s.fee = fee;
     }
+    await addAddressKana(request, env, [...sheets, ...children]);
     return json({ ok: true, sheets, children });
   } catch (e) {
     console.error('admin/sheets: Airtable の読み込みに失敗', e);
