@@ -7,17 +7,17 @@
  *
  * URL の記号は src/lib/reception-key.ts で、環境変数 RECEPTION_SECRET から計算する。
  * 本番（www）と印刷用のページ（admin）の両方に、同じ RECEPTION_SECRET を入れておくこと。
- * RECEPTION_ALWAYS_OPEN=1 のとき（試し）は、今日の URL も返す（そのページのドメインのもの）。
+ * 試し用の今日の URL も返す（本番のサイトの URL。ログインなしで開け、受付の日・時間でなくても申し込める。
+ * 申し込みは本番の表に【試し】と書いて入り、自動印刷もされる）。
  */
 
 import { accessUser, type AccessEnv } from '../../../src/lib/access';
 import { receptionDays, type AirtableEnv } from '../../../src/lib/airtable';
 import { dateLabel, jstNow } from '../../../src/lib/reservation';
-import { receptionKey } from '../../../src/lib/reception-key';
+import { receptionKey, receptionTestKey } from '../../../src/lib/reception-key';
 
 interface Env extends AccessEnv, AirtableEnv {
   RECEPTION_SECRET?: string;
-  RECEPTION_ALWAYS_OPEN?: string;
 }
 
 /** 参拝の方が開く本番のサイト */
@@ -48,14 +48,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       url: `${SITE}/reception/?k=${await receptionKey(env.RECEPTION_SECRET!, w.date)}`,
     })),
   );
-  const test =
-    env.RECEPTION_ALWAYS_OPEN === '1'
-      ? {
-          date: today,
-          label: dateLabel(today),
-          event: all.find((w) => w.date === today)?.event ?? '',
-          url: `${new URL(request.url).origin}/reception/?k=${await receptionKey(env.RECEPTION_SECRET, today)}`,
-        }
-      : null;
+  const test = {
+    date: today,
+    label: dateLabel(today),
+    event: all.find((w) => w.date === today)?.event ?? '',
+    url: `${SITE}/reception/?k=${await receptionTestKey(env.RECEPTION_SECRET, today)}`,
+  };
   return json({ ok: true, days, test });
 };

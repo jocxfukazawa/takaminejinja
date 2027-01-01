@@ -23,7 +23,7 @@ import {
   MAX_PERSONS, PHONE, PRAYERS, PRAYER_OTHER, SLOT_TIMES,
   advanceDates, bookableDates, feeSummary, wareki, isClosed, isValidBirthday, jstNow, receptionWindow, storedDate, type Extra,
 } from '../../../src/lib/reservation';
-import { isReceptionKey } from '../../../src/lib/reception-key';
+import { receptionKeyKind } from '../../../src/lib/reception-key';
 import { manageUrl, type ManageEnv } from '../../../src/lib/manage-key';
 import {
   AirtableError, F, closures, createRecords, deleteRecords, formatWebNo, isFirstInSlot, lastWebNumber, missingSettings,
@@ -143,8 +143,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const reception = mode === 'reception';
   /** 当日受付の行事の名前（「当日受付の日」の表に入っていれば、予約の詳細に書く） */
   let receptionEvent = '';
+  /** 試し用の QR コードからの当日受付（本番の表に入れ、予約の詳細の頭に【試し】と書く） */
+  let receptionTest = false;
   if (reception) {
-    if (!(await isReceptionKey(env.RECEPTION_SECRET, jstNow().date, clean(form.get('k'))))) {
+    const kind = await receptionKeyKind(env.RECEPTION_SECRET, jstNow().date, clean(form.get('k')));
+    receptionTest = kind === 'test';
+    if (!kind) {
       return fail('このページは、神社に掲示している今日の QR コードから開いてください。', 403);
     }
     let days;
@@ -155,7 +159,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       return fail('ただいま受付できません。社務所の受付でお申し込みください。', 502, cause('当日受付の日の確認', e));
     }
     const open = receptionWindow(days);
-    if (env.RECEPTION_ALWAYS_OPEN !== '1' && !open) {
+    if (env.RECEPTION_ALWAYS_OPEN !== '1' && !receptionTest && !open) {
       return fail('ただいま、こちらでの受付の時間外です。社務所の受付でお申し込みください。', 403);
     }
     receptionEvent = (open ?? days.find((d) => d.date === jstNow().date))?.event ?? '';
@@ -336,6 +340,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   };
   const details = [
     ...(advance ? [`申込番号：${numbers[0]}`, `ご来社予定日：${storedDate(v.date)}`] : []),
+    ...(receptionTest ? ['【試し】試し用の QR コードからの申し込みです。確かめ終わったら、この行を消してください。'] : []),
     ...(reception ? [`受付番号：${numbers[0]}`, `当日受付：${storedDate(v.date)}${receptionEvent ? `（${receptionEvent}）` : ''}`] : []),
     ...(visiting ? [`ご祈祷希望日時：${storedDate(v.date)} ${v.time}`] : []),
     ...people.flatMap((p, n) => [
