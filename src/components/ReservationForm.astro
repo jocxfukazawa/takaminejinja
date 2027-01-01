@@ -773,8 +773,15 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
     } else {
       fetch(`/api/reception/today?k=${encodeURIComponent(key)}`, { cache: 'no-store' })
         .then((res) => res.json())
-        .then((t: { ok: boolean; error?: string; open?: boolean; label?: string; from?: string; to?: string; event?: string }) => {
+        .then((t: { ok: boolean; error?: string; open?: boolean; test?: boolean; label?: string; from?: string; to?: string; event?: string }) => {
           if (!t.ok) return closed(t.error || 'ただいま受付できません。社務所の受付でお申し込みください。');
+          if (t.test) {
+            // 試し用の QR コード：本番の表に【試し】と書いて入り、自動印刷もされる
+            const note = document.createElement('p');
+            note.className = 'p-reserve__test-note';
+            note.textContent = '【試し用】神社の方の確かめ用です。申し込むと本番の表に「試し」と書いて入り、社務所で印刷されます。確かめ終わったら Airtable から消してください。';
+            form.prepend(note);
+          }
           const hours = t.from && t.to ? `（受付時間 ${t.from.replace(/^0/, '')}〜${t.to.replace(/^0/, '')}）` : '';
           const eventEl = document.getElementById('js-reception-event');
           if (t.event && eventEl) {

@@ -111,7 +111,7 @@
         const days = data.days as Day[];
         postersEl.innerHTML = days.map((d) => posterHtml(d)).join('') + (data.test ? posterHtml(data.test, true) : '');
         if (!days.length && !data.test) throw new Error('当日受付の日がありません。Airtable の「当日受付の日」の表に、日付・開始時刻・終了時刻を入れてください。');
-        statusEl.textContent = `${days.length}日分のポスターを表示しています。${data.test ? '（いちばん後ろは、今日だけ使える試し用です。本番では使えません）' : ''}`;
+        statusEl.textContent = `${days.length}日分のポスターを表示しています。${data.test ? '（いちばん後ろは、今日だけ使える試し用です。ログインなしで開け、受付の日・時間でなくても申し込めます。申し込むと本番の表に【試し】と書いて入り、自動印刷もされるので、確かめ終わったら Airtable から消してください）' : ''}`;
         await document.fonts.ready;
         printBtn.disabled = false;
       } catch (e) {
