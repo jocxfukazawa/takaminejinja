@@ -213,7 +213,7 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x0000000000000000
             {(paper ? PAPER_PRAYERS : PRAYERS).map((p) => <label><input type="checkbox" name="p__i__-prayer" value={p.name} data-extras={p.extras.join(' ')} /> {p.name}</label>)}
             <label><input type="checkbox" name="p__i__-prayer" value={PRAYER_OTHER} data-extras="other" /> {PRAYER_OTHER}</label>
           </div>
-          <p class="p-reserve__help">複数のご祈願をお選びいただけますが、ご祈祷料は、ご祈願1件ごとにお納めいただいております（1件につき5千円以上。初宮詣、腹帯のお祓いをする安産祈願、ごきょうだいそろっての七五三詣は異なります）。</p>
+          <p class="p-reserve__help">複数のご祈願をお選びいただけますが、ご祈祷料は、ご祈願1件につき5千円以上お納めいただいております（初宮詣、腹帯のお祓いをする安産祈願、七五三詣は異なります）。</p>
         </div>
       </div>
       <div class="p-contact-form__row" data-extra="other" hidden>
