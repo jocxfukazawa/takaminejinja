@@ -208,10 +208,19 @@
         <p class="hint">マンション・アパート名、部屋番号、会社名・部署名など（ない場合は空欄で構いません）。</p>
       </div>
 
-      <div class="f" data-name="lantern">
-        <label class="t" for="f-lantern">提灯の記入名<span class="opt">任意</span></label>
+      <div class="f" data-name="naire">
+        <span class="t">提灯への名入れ<span class="req">必須</span></span>
+        <div class="choices">
+          <label><input type="radio" name="naire" value="希望する" checked>希望する</label>
+          <label><input type="radio" name="naire" value="希望しない">希望しない</label>
+        </div>
+      </div>
+
+      <div class="f" data-name="lantern" id="tk-lantern">
+        <label class="t" for="f-lantern">提灯の記入名<span class="req">必須</span></label>
         <input type="text" id="f-lantern" name="lantern" placeholder="例：髙嶺 太郎　／　○○商店　／　株式会社○○">
-        <p class="hint">提灯にお入れするお名前です。記入不要の場合は空欄のままお送りください。</p>
+        <p class="hint">提灯にお入れするお名前です。</p>
+        <div class="err">提灯にお入れするお名前をご入力ください。</div>
       </div>
 
       <div class="f" data-name="qty">
@@ -325,6 +334,16 @@
   }
   for (var i=0;i<radios.length;i++) radios[i].addEventListener("change", updSplit);
 
+  // 名入れ：希望する場合だけ、記入名の欄を出して必須にする
+  function naire(){ return form.querySelector("input[name=naire]:checked").value; }
+  function updNaire(){
+    $("tk-lantern").style.display = naire()==="希望する" ? "" : "none";
+    if (naire()!=="希望する") setBad("lantern", false);
+  }
+  var nr = form.querySelectorAll("input[name=naire]");
+  for (var m=0;m<nr.length;m++) nr[m].addEventListener("change", updNaire);
+  updNaire();
+
   // 郵便番号 → 住所の自動入力（祈祷の予約と同じ、このサイトの郵便番号のデータ /zip/頭3桁.json を使う）
   var zip = form.elements["zip"], addr = form.elements["address"], lastAuto = "", zipReq = 0;
   function half(str){ return str.replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-65248); }); }
@@ -375,6 +394,7 @@
     chk("email", em==="" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em));
     chk("zip", half(zip.value).replace(/[^0-9]/g,"").length===7);
     chk("address", addr.value.trim().length>=5);
+    chk("lantern", naire()!=="希望する" || form.elements["lantern"].value.trim().length>0);
     chk("agree", form.elements["agree"].checked);
     if(!ok){ var t=form.querySelector('.f[data-name="'+first+'"]'); if(t) t.scrollIntoView({behavior:"smooth",block:"center"}); }
     return ok;
@@ -395,7 +415,8 @@
       "メールアドレス：" + (d.email || "（未記入）"),
       "ご住所：〒" + d.zip + " " + d.address,
       "建物名等：" + (d.building || "（なし）"),
-      "提灯の記入名：" + (d.lantern || "（記入なし）"),
+      "提灯への名入れ：" + d.naire,
+      "提灯の記入名：" + (d.naire==="希望する" ? d.lantern : "（名入れなし）"),
       "お申込み数：" + qtyText(d),
       "納入方法：" + d.pay + (d.pay==="分割" ? (d.split ? "（" + d.split + "回希望）" : "（回数は相談）") : ""),
       "ご連絡事項：" + (d.note || "（なし）"),
@@ -421,7 +442,7 @@
     var d = {
       kind: form.querySelector("input[name=kind]:checked").value,
       name: form.elements["name"].value.trim(), tel: form.elements["tel"].value.trim(), email: form.elements["email"].value.trim(),
-      zip: form.elements["zip"].value.trim(), building: form.elements["building"].value.trim(), address: form.elements["address"].value.trim(), lantern: form.elements["lantern"].value.trim(),
+      zip: form.elements["zip"].value.trim(), building: form.elements["building"].value.trim(), address: form.elements["address"].value.trim(), naire: naire(), lantern: naire()==="希望する" ? form.elements["lantern"].value.trim() : "",
       qtyopt: qtyOpt(), many: form.elements["many"].value, pay: form.querySelector("input[name=pay]:checked").value,
       split: form.elements["split"].value, note: form.elements["note"].value.trim()
     };

@@ -5,7 +5,7 @@
  *
  * 表（同じ base。名前か ID を環境変数 AIRTABLE_CHOCHIN_TABLE に。設定しなければ「提灯奉納」）の項目：
  *   受付番号（1行テキスト。T0001 から）・受付日時（日付と時刻）・受付状況（単一選択。新規で入る）・
- *   区分・氏名・名称・電話番号・メールアドレス・郵便番号・住所・建物名等・提灯の記入名・
+ *   区分・氏名・名称・電話番号・メールアドレス・郵便番号・住所・建物名等・名入れ（単一選択）・提灯の記入名・
  *   申込数（単一選択）・希望張数（数値）・奉納金（数値。3張以上は空）・納入方法・分割回数（数値）・
  *   連絡事項（長いテキスト）・申込内容（長いテキスト。入力をまとめたもの）
  * 申込内容のほかは、表になくても記録できる（その項目を除いて記録する）。
@@ -83,6 +83,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     zip: digits(d.zip),
     address: str(d.address, 300),
     building: str(d.building, 200),
+    naire: str(d.naire) === '希望しない' ? '希望しない' : '希望する',
     lantern: str(d.lantern, 100),
     qty: ['1', '2', 'many'].includes(str(d.qtyopt)) ? str(d.qtyopt) : '',
     many: num(d.many, 3, 999),
@@ -95,6 +96,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return fail('メールアドレスの形式をご確認ください。');
   if (v.zip.length !== 7) return fail('郵便番号（7桁）をご入力ください。');
   if (v.address.length < 5) return fail('ご住所をご入力ください。');
+  if (v.naire === '希望する' && !v.lantern) return fail('提灯にお入れするお名前をご入力ください。');
+  if (v.naire === '希望しない') v.lantern = '';
   if (!v.qty) return fail('お申込み数をお選びください。');
 
   const qtyLabel = v.qty === '1' ? '1張' : v.qty === '2' ? '2張' : '3張以上';
@@ -110,7 +113,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     `メールアドレス：${v.email || '（未記入）'}`,
     `ご住所：〒${zip} ${v.address}`,
     `建物名等：${v.building || '（なし）'}`,
-    `提灯の記入名：${v.lantern || '（記入なし）'}`,
+    `提灯への名入れ：${v.naire}`,
+    `提灯の記入名：${v.lantern || '（名入れなし）'}`,
     `お申込み数：${qtyLabel}${amount ? `（${amount.toLocaleString('ja-JP')}円）` : `（金額はご相談）　希望張数：${v.many ? `${v.many}張` : '未定'}`}`,
     `納入方法：${v.pay}${v.pay === '分割' ? (v.split ? `（${v.split}回希望）` : '（回数は相談）') : ''}`,
     `ご連絡事項：${v.note || '（なし）'}`,
@@ -127,6 +131,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     郵便番号: zip,
     住所: v.address,
     建物名等: v.building,
+    名入れ: v.naire,
     提灯の記入名: v.lantern,
     申込数: qtyLabel,
     希望張数: v.many,
