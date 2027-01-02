@@ -197,17 +197,6 @@ const kanjiNumber = (n) => {
   const tens = Math.floor(n / 10), ones = n % 10;
   return (tens ? (tens > 1 ? KANJI_DIGITS[tens] : '') + '十' : '') + (ones ? KANJI_DIGITS[ones] : '');
 };
-/** 丁目の読み（六丁目 → ろくちょうめ、一丁目 → いっちょうめ、十丁目 → じゅっちょうめ。me が空なら「丁」の読み） */
-const chomeKana = (kanji, me = '目') => {
-  const READ = { 一: 'いち', 二: 'に', 三: 'さん', 四: 'よん', 五: 'ご', 六: 'ろく', 七: 'なな', 八: 'はち', 九: 'きゅう' };
-  const m = kanji.match(/^(?:([二三四五六七八九])?(十))?([一二三四五六七八九])?$/);
-  if (!m) return `${kanji}ちょう${me ? 'め' : ''}`;
-  const [, tensDigit, ten, ones] = m;
-  let r = (tensDigit ? READ[tensDigit] : '') + (ten ? 'じゅう' : '');
-  if (ones) r += ones === '一' ? 'いっ' : ones === '八' ? 'はっ' : READ[ones];
-  else if (ten) r = r.replace(/じゅう$/, 'じゅっ');
-  return `${r}ちょう${me ? 'め' : ''}`;
-};
 /** 番地の前に1字空け、漢数字にするときは数字を置き換える（字の大きさを決めるのにも使う） */
 const addressText = (line) => {
   let t = String(line ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
@@ -230,12 +219,11 @@ const addressHtmlText = (text) => {
   // 数字を1字ずつ立て、つなぎは縦の線（―）にする
   return e.replace(/(\d)[-－ー‐−―](?=\d)/g, '$1―').replace(/\d/g, (d) => `<span style="text-orientation:upright;">${d}</span>`);
 };
-/** 住所のふりがな（縦書き1列。長いときは小さくする） */
+/** 住所のふりがな（都道府県・市区町村・町名の読み。縦書き1列。長いときは小さくする） */
 const kanaHtml = (kana, width, height, max = 3.6) => {
   if (!kana) return '';
-  // ふりがなの欄は、丁目も読みにする（六丁目 → ろくちょうめ）
-  const t = addressText(kana).replace(/([一二三四五六七八九十]+)丁(目|(?=[\d\s　]|$))/, (_, k, me) => chomeKana(k, me));
-  return `<div style="display:flex;justify-content:center;height:100%;padding:2mm 0;"><div class="v val" style="font-size:${fit([t], width, height - 4, max, 1.1)}mm;line-height:1.1;">${addressHtmlText(t)}</div></div>`;
+  const t = kana;
+  return `<div style="display:flex;justify-content:center;height:100%;padding:2mm 0;"><div class="v val" style="font-size:${fit([t], width, height - 4, max, 1.1)}mm;line-height:1.1;">${esc(t)}</div></div>`;
 };
 /** 住所：1列に収まればつなげて、収まらなければ建物名を2列目に */
 const addressHtml = (raw, width, height) => {

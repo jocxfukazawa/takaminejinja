@@ -8,6 +8,7 @@
  * public/zipkana/678.json のように、郵便番号の頭3桁ごとに1つのファイルにする。
  *   { "c": [["兵庫県","ひょうごけん","赤穂郡上郡町","あこうぐんかみごおりちょう"], ...],
  *     "z": { "1273": [[0, "赤松", "あかまつ"]], ... } }   ← c の何番目の市区町村か・町域・町域の読み
+ * 郵便番号のない方のために、兵庫県の分をまとめた public/zipkana/hyogo.json も作る。
  * 町名・地名が変わったときは、新しいデータで作り直す（年に1回くらいでよい）。
  */
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -56,4 +57,7 @@ for (const [head, o] of out) {
   bytes += s.length;
   writeFileSync(`public/zipkana/${head}.json`, s);
 }
+// 郵便番号のない方のために、兵庫県（65〜67 で始まる地域）をまとめた hyogo.json も作る
+const hyogo = [...out].filter(([h]) => h >= '650' && h <= '679').map(([, o]) => ({ c: o.c, z: o.z }));
+writeFileSync('public/zipkana/hyogo.json', JSON.stringify(hyogo));
 console.log(`${out.size} ファイル、${merged.length} 件、${(bytes / 1024 / 1024).toFixed(1)} MB`);

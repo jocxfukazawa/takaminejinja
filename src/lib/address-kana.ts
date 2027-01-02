@@ -1,8 +1,9 @@
 /**
  * 申込書の「住所のふりがな」を、郵便番号と住所から作る。
- * 読みは日本郵便の郵便番号データ（public/zipkana/、scripts/build-zipkana.mjs で作る）の
- * 都道府県・市区町村・町域の読み。そのあとの番地などはそのまま続ける（建物名は書かない）。
- * 郵便番号が見つからない・住所が郵便番号の市区町村と合わないときは空（手で書く）。
+ * 書くのは、日本郵便の郵便番号データ（public/zipkana/、scripts/build-zipkana.mjs で作る）にある
+ * 都道府県・市区町村・町域の読みだけ（丁目・字名・番地・建物名は書かない）。
+ * 郵便番号がないときは、兵庫県（郵便番号が 65〜67 で始まる地域）の中から住所で探す。
+ * 見つからない・住所が市区町村と合わないときは空（手で書く）。
  */
 
 /** public/zipkana/678.json の中身 */
@@ -41,41 +42,56 @@ const withoutGun = (city: string, kana: string): [string, string] | null => {
   return i > 0 ? [m[2], kana.slice(i + 2)] : null;
 };
 
+type Entry = [number, string, string];
+
+/** 住所が、その郵便番号の行（都道府県・市区町村・町域）とどれだけ合うか。市区町村が合わなければ null */
+function matchEntry(a: string, data: ZipKanaFile, [ci, town, townKana]: Entry): { score: number; kana: string } | null {
+  const [pref, prefKana, city, cityKana] = data.c[ci];
+  let rest = a;
+  const parts: string[] = [];
+  let score = 0;
+  let r = after(rest, pref);
+  if (r !== null) {
+    parts.push(prefKana);
+    rest = r;
+    score += 1;
+  }
+  const short = withoutGun(city, cityKana);
+  if ((r = after(rest, city)) !== null) {
+    // 郡と町村の間も区切る（あこうぐん　かみごおりちょう）
+    parts.push(short ? cityKana.replace(/ぐん/, 'ぐん　') : cityKana);
+    rest = r;
+  } else if (short && (r = after(rest, short[0])) !== null) {
+    parts.push(short[1]);
+    rest = r;
+  } else return null;
+  score += 2;
+  if (town && after(rest, townPattern(town)) !== null) {
+    parts.push(townKana);
+    score += 2;
+  }
+  return { score, kana: parts.join('　') };
+}
+
+/** いちばんよく合うものの読み */
+function best(a: string, list: [ZipKanaFile, Entry][]): string {
+  let top: { score: number; kana: string } | null = null;
+  for (const [data, e] of list) {
+    const m = matchEntry(a, data, e);
+    if (m && (!top || m.score > top.score)) top = m;
+  }
+  return top?.kana ?? '';
+}
+
+/** 郵便番号と住所から（data は郵便番号の頭3桁のファイル） */
 export function addressKana(zip: string, address: string, data: ZipKanaFile | null | undefined): string {
   const z = zip.replace(/\D/g, '');
   const entries = z.length === 7 ? data?.z[z.slice(3)] : undefined;
-  if (!entries?.length) return '';
-  const a = norm(address);
-  let best: { score: number; kana: string } | null = null;
-  for (const [ci, town, townKana] of entries) {
-    const [pref, prefKana, city, cityKana] = data!.c[ci];
-    let rest = a;
-    let kana = '';
-    let score = 0;
-    let r = after(rest, pref);
-    if (r !== null) {
-      kana += prefKana + '　';
-      rest = r;
-      score += 1;
-    }
-    const short = withoutGun(city, cityKana);
-    if ((r = after(rest, city)) !== null) {
-      // 郡と町村の間も区切る（あこうぐん　かみごおりちょう）
-      kana += (short ? cityKana.replace(/ぐん/, 'ぐん　') : cityKana) + '　';
-      rest = r;
-    } else if (short && (r = after(rest, short[0])) !== null) {
-      kana += short[1] + '　';
-      rest = r;
-    } else continue; // 市区町村が合わない
-    score += 2;
-    if (town && (r = after(rest, townPattern(town))) !== null) {
-      kana += townKana + '　';
-      rest = r;
-      score += 2;
-    }
-    // 番地のあとに空白を空けて建物名が続いていれば、建物名は書かない
-    rest = rest.replace(/^\s+/, '').split(' ')[0];
-    if (!best || score > best.score) best = { score, kana: (kana + rest).trim() };
-  }
-  return best?.kana ?? '';
+  if (!data || !entries?.length) return '';
+  return best(norm(address), entries.map((e) => [data, e]));
+}
+
+/** 郵便番号がないとき：兵庫県のファイル（public/zipkana/hyogo.json）の中から住所で探す */
+export function addressKanaWithoutZip(address: string, files: ZipKanaFile[]): string {
+  return best(norm(address), files.flatMap((data) => Object.values(data.z).flat().map((e) => [data, e] as [ZipKanaFile, Entry])));
 }
