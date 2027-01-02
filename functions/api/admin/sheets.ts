@@ -13,29 +13,34 @@
 import { accessUser, type AccessEnv } from '../../../src/lib/access';
 import { isConfigured, listRows, type AirtableEnv } from '../../../src/lib/airtable';
 import { addReceptionExtra, childFees, toChildSheets, toSheet, type Sheet } from '../../../src/lib/sheet';
-import { addressKana, type ZipKanaFile } from '../../../src/lib/address-kana';
+import { addressKana, addressKanaWithoutZip, type ZipKanaFile } from '../../../src/lib/address-kana';
 
 type Env = AirtableEnv & AccessEnv & { ASSETS?: { fetch: typeof fetch } };
 
 /**
  * 申込書の住所のふりがなを入れる（郵便番号の頭3桁ごとの読みのファイル public/zipkana/ から）。
+ * 郵便番号がない方は、兵庫県のファイル（hyogo.json）の中から住所で探す。
  * ファイルが読めなくても、ふりがなが空になるだけで印刷はできる
  */
 async function addAddressKana(request: Request, env: Env, sheets: Pick<Sheet, 'zip' | 'address' | 'addressKana'>[]) {
-  const heads = [...new Set(sheets.map((s) => s.zip.replace(/\D/g, '')).filter((z) => z.length === 7).map((z) => z.slice(0, 3)))];
-  const files = new Map<string, ZipKanaFile | null>();
-  await Promise.all(heads.map(async (h) => {
+  const load = async (name: string) => {
     try {
-      const url = new URL(`/zipkana/${h}.json`, request.url);
+      const url = new URL(`/zipkana/${name}.json`, request.url);
       const res = env.ASSETS ? await env.ASSETS.fetch(url) : await fetch(url);
-      files.set(h, res.ok ? await res.json() : null);
+      return res.ok ? await res.json() : null;
     } catch {
-      files.set(h, null);
+      return null;
     }
-  }));
+  };
+  const digits = (s: { zip: string }) => s.zip.replace(/\D/g, '');
+  const heads = [...new Set(sheets.map(digits).filter((z) => z.length === 7).map((z) => z.slice(0, 3)))];
+  const files = new Map<string, ZipKanaFile | null>(await Promise.all(heads.map(async (h) => [h, await load(h)] as const)));
+  const hyogo: ZipKanaFile[] | null = sheets.some((s) => !digits(s) && s.address[0]) ? ((await load('hyogo')) ?? []) : null;
   for (const s of sheets) {
-    const z = s.zip.replace(/\D/g, '');
-    s.addressKana = s.address[0] ? addressKana(z, s.address[0], files.get(z.slice(0, 3))) : '';
+    const z = digits(s);
+    if (!s.address[0]) s.addressKana = '';
+    else if (!z) s.addressKana = addressKanaWithoutZip(s.address[0], hyogo ?? []);
+    else s.addressKana = addressKana(z, s.address[0], files.get(z.slice(0, 3)));
   }
 }
 
