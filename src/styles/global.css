@@ -1022,3 +1022,53 @@ html.is-newyear .p-newyear { display: block; padding: 50px 0 20px; background: #
 @media (max-width: 767px) { .p-intro__kinga { font-size: min(9vh, 64px); } .p-intro__year { font-size: min(4vh, 28px); } }
 /* 新年は演出が長いので、スクリプトが動かないときに消す時刻も遅らせる */
 html.is-newyear .p-intro { animation-delay: 14s; }
+
+/* ===== トップページ：提灯奉納のお願いのバナー（/chochin2027/ へ） ===== */
+.p-chochin-banner { padding: 48px 0 8px; }
+.p-chochin-banner[hidden] { display: none; }
+.p-chochin-banner__link {
+  position: relative; display: block; overflow: hidden; border-radius: 4px;
+  color: #fff; text-decoration: none; background: #0b1530;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+}
+.p-chochin-banner__img {
+  display: block; width: 100%; height: 100%; min-height: 340px; object-fit: cover;
+  transition: transform .6s ease;
+}
+.p-chochin-banner__link:hover .p-chochin-banner__img { transform: scale(1.03); }
+.p-chochin-banner__body {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
+  align-items: flex-start; gap: 10px; padding: 32px 48px;
+  background: linear-gradient(90deg, rgba(8, 14, 36, .88) 0%, rgba(8, 14, 36, .7) 45%, rgba(8, 14, 36, 0) 80%);
+  font-family: var(--font-mincho);
+}
+.p-chochin-banner__lead {
+  font-size: 13px; letter-spacing: .2em; color: #f3d9a4; border: 1px solid rgba(243, 217, 164, .7); padding: 3px 12px;
+}
+.p-chochin-banner__title { font-size: 38px; font-weight: 700; letter-spacing: .12em; line-height: 1.3; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.p-chochin-banner__copy { font-size: 18px; letter-spacing: .06em; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.p-chochin-banner__info { font-size: 15px; color: #f3d9a4; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.p-chochin-banner__info > span + span::before { content: "（"; }
+.p-chochin-banner__info > span + span::after { content: "）"; }
+.p-chochin-banner__btn {
+  margin-top: 8px; display: inline-block; background: var(--color-red); color: #fff;
+  padding: 12px 28px; font-size: 16px; font-weight: 700; letter-spacing: .1em; border-radius: 3px;
+  font-family: var(--font-gothic);
+}
+.p-chochin-banner__btn::after { content: " ›"; }
+.p-chochin-banner__link:hover .p-chochin-banner__btn { background: var(--color-red-hover); }
+@media (max-width: 767px) {
+  .p-chochin-banner { padding: 32px 0 4px; }
+  .p-chochin-banner__img { min-height: 380px; }
+  .p-chochin-banner__body {
+    justify-content: flex-end; align-items: center; text-align: center; padding: 24px 18px;
+    background: linear-gradient(180deg, rgba(8, 14, 36, 0) 10%, rgba(8, 14, 36, .75) 50%, rgba(8, 14, 36, .92) 100%);
+    gap: 8px;
+  }
+  .p-chochin-banner__title { font-size: 28px; }
+  .p-chochin-banner__copy { font-size: 15px; }
+  .p-chochin-banner__info { font-size: 14px; }
+  .p-chochin-banner__info > span { display: block; }
+  .p-chochin-banner__info > span + span::before, .p-chochin-banner__info > span + span::after { content: none; }
+  .p-chochin-banner__btn { font-size: 15px; padding: 11px 22px; }
+}

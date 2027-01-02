@@ -76,6 +76,29 @@ const NEWYEAR_EVENTS = ['event-0101', 'event-0103', 'kuroboshi', 'event-0115']
     </div>
   </section>
 
+  <!-- 提灯奉納のお願い（/chochin2027/ へのバナー）。申込期限（令和9年12月31日）を過ぎたら、ページを開いたときに隠す -->
+  <section class="p-chochin-banner" id="js-chochin-banner" data-last="2027-12-31" aria-label="提灯奉納のお願い">
+    <div class="l-inner">
+      <a class="p-chochin-banner__link" href="/chochin2027/">
+        <img class="p-chochin-banner__img" src="/chochin2027/banner.jpg" alt="" width="1200" height="504" loading="lazy" />
+        <span class="p-chochin-banner__body">
+          <span class="p-chochin-banner__lead">ご奉納者を募集しています</span>
+          <span class="p-chochin-banner__title">提灯奉納のお願い</span>
+          <span class="p-chochin-banner__copy">神社の夜を、皆様の光で彩りませんか。</span>
+          <span class="p-chochin-banner__info"><span>1張 3万円・2張 5万円</span><span>お申込みは令和9年12月31日まで</span></span>
+          <span class="p-chochin-banner__btn">詳しく見る・お申込み</span>
+        </span>
+      </a>
+    </div>
+  </section>
+  <script is:inline>
+    (() => {
+      const box = document.getElementById('js-chochin-banner');
+      const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      if (box && today > box.dataset.last) box.hidden = true;
+    })();
+  </script>
+
   <section class="p-index-intro" id="intro">
     <div class="p-index-intro__text l-inner">
       <h2 class="p-index-intro__title">大切な人の<br />幸せを祈る場所</h2>

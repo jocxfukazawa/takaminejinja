@@ -341,3 +341,4 @@ open -na "Google Chrome" --args --kiosk-printing --user-data-dir="$HOME/takamine
 
 - 「申込内容」以外の項目は、表になくても記録できる（その項目を除いて記録する）
 - 社務所へのお知らせは、Airtable の Automations（「提灯奉納」に行ができたら、申込内容をメールで送る）で設定する
+- トップページ（`src/pages/index.astro`）の「新年のご案内」のすぐ下（新年の期間以外は動画のすぐ下）に、このページへのバナーを出す。画像は `public/chochin2027/banner.jpg`、見た目は `global.css` の `.p-chochin-banner`。申込期限（`data-last="2027-12-31"`）を過ぎたら、ページを開いたときに隠れる
