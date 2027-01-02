@@ -140,7 +140,7 @@
     <div><dt>お名前入れ</dt><dd>提灯に、ご希望のお名前（個人名・法人名・団体名）をお入れいたします。記入をご希望されない場合も奉納いただけます。</dd></div>
     <div><dt>設置期間</dt><dd>例大祭などのお祭り期間中に、参道および境内へ掲出いたします。</dd></div>
     <div><dt>掲出年数</dt><dd>ご奉納いただいた提灯は、最低10年間は掲出いたします。</dd></div>
-    <div><dt>奉納回数</dt><dd>毎年の更新料等はございません。なお、分割してお納めいただくことも可能です（1回あたり5,000円以上）。ご希望の場合はお気軽にご相談ください。</dd></div>
+    <div><dt>奉納回数</dt><dd>毎年の更新料等はございません。なお、分割してお納めいただくことも可能です（個人の方のみ、1回あたり5,000円以上）。ご希望の場合はお気軽にご相談ください。法人・団体・屋号でのご奉納は、一括でのお納めをお願いいたします。</dd></div>
     <div><dt>保管・修理</dt><dd>提灯は神社にて大切に保管・管理し、期間中に破損等が生じた場合は、神社の負担により修理または交換いたします。</dd></div>
   </dl>
   <figure class="design" id="tk-design"><h3 class="figtitle">提灯のデザイン仕様</h3><img id="tk-design-img" alt="提灯のデザイン仕様（左側面・右側面・奉納名面）"><figcaption>※デザインや文字の配置は変更することがあります。</figcaption></figure>
@@ -243,8 +243,9 @@
         <span class="t">納入方法<span class="req">必須</span></span>
         <div class="choices">
           <label><input type="radio" name="pay" value="一括" checked>一括</label>
-          <label><input type="radio" name="pay" value="分割">分割</label>
+          <label id="tk-pay-split"><input type="radio" name="pay" value="分割">分割</label>
         </div>
+        <p class="hint" id="tk-pay-corp" style="display:none">法人・団体・屋号でのご奉納は、一括でのお納めをお願いいたします。</p>
         <div class="split" id="tk-split">
           <label class="t" for="f-split" style="font-weight:400">分割回数（未定の場合は空欄で構いません）</label>
           <div class="qty"><input type="number" id="f-split" name="split" min="2" max="60" inputmode="numeric"><span>回</span></div>
@@ -334,6 +335,20 @@
     $("tk-split").className = "split" + (v==="分割" ? " on" : "");
   }
   for (var i=0;i<radios.length;i++) radios[i].addEventListener("change", updSplit);
+
+  // 法人・団体・屋号は一括のみ（分割を選べなくする）
+  function updKind(){
+    var corp = form.querySelector("input[name=kind]:checked").value !== "個人";
+    var sp = form.querySelector("input[name=pay][value=分割]");
+    if (corp && sp.checked) form.querySelector("input[name=pay][value=一括]").checked = true;
+    sp.disabled = corp;
+    $("tk-pay-split").style.display = corp ? "none" : "";
+    $("tk-pay-corp").style.display = corp ? "" : "none";
+    updSplit();
+  }
+  var kinds = form.querySelectorAll("input[name=kind]");
+  for (var k=0;k<kinds.length;k++) kinds[k].addEventListener("change", updKind);
+  updKind();
 
   // 名入れ：希望する場合だけ、記入名の欄を出して必須にする
   function naire(){ return form.querySelector("input[name=naire]:checked").value; }

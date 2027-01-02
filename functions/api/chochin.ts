@@ -99,6 +99,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (v.naire === '希望する' && !v.lantern) return fail('提灯にお入れするお名前をご入力ください。');
   if (v.naire === '希望しない') v.lantern = '';
   if (!v.qty) return fail('お申込み数をお選びください。');
+  if (v.kind === '法人・団体・屋号' && v.pay === '分割') return fail('法人・団体・屋号でのご奉納は、一括でのお納めをお願いいたします。');
   // 分割は1回あたり5,000円以上（１張は6回まで、２張は10回まで）
   const price = v.qty === '1' ? 30000 : v.qty === '2' ? 50000 : null;
   if (v.pay === '分割' && v.split && price && v.split > price / 5000) return fail(`分割は1回あたり5,000円以上でお願いいたします（${v.qty === '1' ? '１張は6回' : '２張は10回'}まで）。`);
