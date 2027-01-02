@@ -192,10 +192,29 @@ const dateSize = (s, height) => Math.min(3.6, height / (14 + (s.time ? 6 : 0)) -
 const NUMBER_STYLE = () => 'upright'; // 案2（数字を立てる）に決定
 const KANJI_DIGITS = '〇一二三四五六七八九';
 const DASH = /[-－ー‐−―]/g;
+/** 1〜99 を漢数字に（6 → 六、11 → 十一、20 → 二十） */
+const kanjiNumber = (n) => {
+  const tens = Math.floor(n / 10), ones = n % 10;
+  return (tens ? (tens > 1 ? KANJI_DIGITS[tens] : '') + '十' : '') + (ones ? KANJI_DIGITS[ones] : '');
+};
+/** 丁目の読み（六丁目 → ろくちょうめ、一丁目 → いっちょうめ、十丁目 → じゅっちょうめ） */
+const chomeKana = (kanji) => {
+  const READ = { 一: 'いち', 二: 'に', 三: 'さん', 四: 'よん', 五: 'ご', 六: 'ろく', 七: 'なな', 八: 'はち', 九: 'きゅう' };
+  const m = kanji.match(/^(?:([二三四五六七八九])?(十))?([一二三四五六七八九])?$/);
+  if (!m) return `${kanji}ちょうめ`;
+  const [, tensDigit, ten, ones] = m;
+  let r = (tensDigit ? READ[tensDigit] : '') + (ten ? 'じゅう' : '');
+  if (ones) r += ones === '一' ? 'いっ' : ones === '八' ? 'はっ' : READ[ones];
+  else if (ten) r = r.replace(/じゅう$/, 'じゅっ');
+  return `${r}ちょうめ`;
+};
 /** 番地の前に1字空け、漢数字にするときは数字を置き換える（字の大きさを決めるのにも使う） */
 const addressText = (line) => {
   let t = String(line ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
-  // 最初の数字の前だけ（すでに空いていれば空けない）
+  // 丁目は漢数字にして地名の一部にし（6丁目 → 六丁目）、丁目の後ろ（番地の前）を空ける
+  t = t.replace(/(\d{1,2})丁目/, (_, d) => `${kanjiNumber(Number(d))}丁目`);
+  if (/[一二三四五六七八九十]丁目/.test(t)) return t.replace(/^(.*?[一二三四五六七八九十]丁目)[\s　]*(?=\S)/, '$1　');
+  // 丁目がなければ、最初の数字の前を空ける（すでに空いていれば空けない）
   t = t.replace(/^(\D*[^\s\d　])(\d)/, '$1　$2');
   if (NUMBER_STYLE() === 'kanji') t = t.replace(/(\d)[-－ー‐−―](?=\d)/g, '$1―').replace(/\d/g, (d) => KANJI_DIGITS[d]);
   return t;
@@ -212,7 +231,8 @@ const addressHtmlText = (text) => {
 /** 住所のふりがな（縦書き1列。長いときは小さくする） */
 const kanaHtml = (kana, width, height, max = 3.6) => {
   if (!kana) return '';
-  const t = addressText(kana);
+  // ふりがなの欄は、丁目も読みにする（六丁目 → ろくちょうめ）
+  const t = addressText(kana).replace(/([一二三四五六七八九十]+)丁目/, (_, k) => chomeKana(k));
   return `<div style="display:flex;justify-content:center;height:100%;padding:2mm 0;"><div class="v val" style="font-size:${fit([t], width, height - 4, max, 1.1)}mm;line-height:1.1;">${addressHtmlText(t)}</div></div>`;
 };
 /** 住所：1列に収まればつなげて、収まらなければ建物名を2列目に */
