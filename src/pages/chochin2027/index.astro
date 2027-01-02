@@ -1,0 +1,12 @@
+---
+/**
+ * 提灯奉納のお願い・お申込み（/chochin2027/）。
+ * ページの中身は引き継ぎの単体 HTML（_page.html）のまま。Turnstile のサイトキーだけ、ここで差し込む。
+ * 申込みは /api/chochin（functions/api/chochin.ts）が Airtable の「提灯奉納」の表に記録する。
+ */
+import page from './_page.html?raw';
+
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
+const html = page.replace('__TURNSTILE_SITE_KEY__', siteKey);
+---
+<Fragment set:html={html} />

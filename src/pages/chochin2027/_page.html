@@ -1,0 +1,456 @@
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提灯奉納のお願い・お申込み｜髙嶺神社</title>
+<meta name="claude:search" content="神社の祭礼用提灯の奉納を受け付けるお申込みページ。提灯の仕様、奉納金、ご製作についての案内を読み、フォームに氏名・住所などを入力して申し込む。和風の朱色と金を基調にした縦長のページ。">
+<meta name="description" content="髙嶺神社 お祭り用提灯の奉納のお願いとお申込みページです。提灯一基 金3万円。お申込みは令和9年（2027年）12月31日まで。">
+<!--
+  ■ 公式ホームページへの設置方法
+  1) このファイルをそのままアップロードして固定ページとして公開する、または
+  2) <style> の中身と <div id="tk-offering"> ～ </div> と <script> をCMSの「カスタムHTML」ブロックに貼り付けてください。
+  ■ 設定は下の <script> 冒頭の CONFIG だけです（送信先・画像）。
+-->
+<style>
+#tk-offering{
+  --red:#b3231b; --red-d:#8f1a14; --gold:#b8903a; --cream:#f7f0dc; --paper:#fffaf0; --ink:#2b1a14; --pale:#fbeec2;
+  font-family:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;
+  color:var(--ink); background:var(--cream); line-height:1.85; font-size:16px;
+  max-width:860px; margin:0 auto; padding:0 0 48px; box-sizing:border-box;
+}
+#tk-offering *{box-sizing:border-box}
+#tk-offering .sans{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+#tk-offering .frame{margin:12px;border:2px solid var(--gold);outline:1px solid var(--gold);outline-offset:-8px;padding:28px 22px 36px;background:var(--cream)}
+/* header */
+#tk-offering .hd{text-align:center}
+#tk-offering .hd .logo{max-width:260px;width:60%;height:auto;margin:0 auto 6px;display:none}
+#tk-offering .hd .shrine{font-size:22px;letter-spacing:.3em;font-weight:700;margin:0}
+#tk-offering .hd h1{font-size:clamp(30px,7.5vw,46px);letter-spacing:.12em;color:var(--red);margin:4px 0 6px;line-height:1.3;font-weight:900}
+#tk-offering .hd .sub{color:var(--red);font-weight:700;font-size:clamp(15px,3.6vw,19px);margin:0}
+#tk-offering .photo{margin:20px 0 0;display:none}
+#tk-offering .photo img{width:100%;height:auto;display:block;border:1px solid var(--gold)}
+#tk-offering .photo figcaption{font-size:12px;text-align:right;margin-top:4px}
+#tk-offering .banner{background:var(--red);color:var(--pale);text-align:center;font-weight:700;font-size:clamp(18px,4.6vw,24px);letter-spacing:.08em;padding:12px 10px;margin:22px 0 18px}
+#tk-offering .greet p{margin:0 0 .7em;text-indent:1em}
+/* tables */
+#tk-offering table.info{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--gold);margin:20px 0}
+#tk-offering table.info th,#tk-offering table.info td{border:1px solid var(--gold);padding:10px 12px;text-align:left;vertical-align:top;font-size:15px}
+#tk-offering table.info th{background:var(--red);color:var(--pale);white-space:nowrap;width:7.5em;font-weight:700}
+#tk-offering table.info.kinds th{width:auto;text-align:center}
+#tk-offering table.info.kinds td:first-child{white-space:nowrap;font-weight:700}
+#tk-offering .price{font-size:1.25em;color:var(--red);font-weight:900}
+#tk-offering .sec{background:var(--red);color:var(--pale);font-size:18px;font-weight:700;padding:8px 14px;margin:34px 0 10px;letter-spacing:.06em}
+#tk-offering dl.spec{margin:0;background:var(--paper);border:1px solid var(--gold);padding:4px 16px}
+#tk-offering dl.spec div{display:grid;grid-template-columns:7.5em 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--gold)}
+#tk-offering dl.spec div:last-child{border-bottom:0}
+#tk-offering dl.spec dt{color:var(--red);font-weight:700;margin:0}
+#tk-offering dl.spec dd{margin:0}
+#tk-offering .design{margin:16px 0 0;text-align:center;display:none}
+#tk-offering .figtitle{margin:0 0 8px;font-size:18px;color:var(--red);letter-spacing:.12em;font-weight:700}
+#tk-offering .design img{max-width:100%;height:auto;border:1px solid var(--gold)}
+#tk-offering .design figcaption{font-size:13px;margin-top:4px}
+#tk-offering .notice{background:var(--paper);border:1px solid var(--gold);padding:12px 16px;margin:18px 0;font-size:15px}
+#tk-offering .notice b{color:var(--red)}
+/* form */
+#tk-offering .formwrap{background:var(--paper);border:2px solid var(--red);padding:22px 18px 26px;margin-top:10px}
+#tk-offering .formwrap h2{margin:0 0 4px;text-align:center;color:var(--red);font-size:24px;letter-spacing:.2em}
+#tk-offering .formwrap .lead{text-align:center;font-size:14px;margin:0 0 18px}
+#tk-offering .f{margin:0 0 18px}
+#tk-offering .f label.t,#tk-offering .f .t{display:block;font-weight:700;margin-bottom:5px;font-size:15px}
+#tk-offering .req{background:var(--red);color:#fff;font-size:11px;padding:1px 6px;border-radius:2px;margin-left:6px;vertical-align:middle;font-weight:400}
+#tk-offering .opt{background:#8a7a6a;color:#fff;font-size:11px;padding:1px 6px;border-radius:2px;margin-left:6px;vertical-align:middle;font-weight:400}
+#tk-offering input[type=text],#tk-offering input[type=tel],#tk-offering input[type=email],#tk-offering input[type=number],#tk-offering textarea{
+  width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #9c8a6a;background:#fff;color:var(--ink);border-radius:3px}
+#tk-offering textarea{min-height:92px;resize:vertical}
+#tk-offering input:focus,#tk-offering textarea:focus{outline:3px solid rgba(179,35,27,.3);border-color:var(--red)}
+#tk-offering .hint{font-size:13px;color:#5b4a3e;margin:4px 0 0}
+#tk-offering .choices{display:flex;flex-wrap:wrap;gap:10px}
+#tk-offering .choices label{display:flex;align-items:center;gap:8px;border:1px solid #9c8a6a;background:#fff;padding:10px 14px;border-radius:3px;cursor:pointer;font-size:15px}
+#tk-offering .choices input{accent-color:var(--red);width:18px;height:18px}
+#tk-offering .qty{display:flex;align-items:center;gap:10px}
+#tk-offering .qty input{width:110px;text-align:right}
+#tk-offering .total{margin-top:8px;font-size:17px}
+#tk-offering .total b{color:var(--red);font-size:1.3em}
+#tk-offering .split{display:none;margin-top:10px}
+#tk-offering .split.on{display:block}
+#tk-offering .agree{display:flex;gap:10px;align-items:flex-start;font-size:14px;background:#fff;border:1px solid #9c8a6a;padding:12px;border-radius:3px}
+#tk-offering .agree input{margin-top:5px;accent-color:var(--red);width:18px;height:18px;flex:none}
+#tk-offering .hp{position:absolute;left:-9999px;height:0;overflow:hidden}
+#tk-offering button.send{display:block;width:100%;background:var(--red);color:var(--pale);border:0;font:inherit;font-weight:700;font-size:19px;letter-spacing:.2em;padding:16px;border-radius:3px;cursor:pointer;margin-top:8px}
+#tk-offering button.send:hover{background:var(--red-d)}
+#tk-offering button.send:disabled{opacity:.6;cursor:wait}
+#tk-offering .err{color:var(--red);font-size:13px;margin-top:4px;display:none}
+#tk-offering .f.bad .err{display:block}
+#tk-offering .f.bad input[type=text],#tk-offering .f.bad input[type=tel],#tk-offering .f.bad input[type=email],#tk-offering .f.bad input[type=number]{border-color:var(--red);background:#fff4f2}
+#tk-offering .done{display:none;text-align:center;padding:30px 10px}
+#tk-offering .done h3{color:var(--red);font-size:24px;margin:0 0 10px}
+#tk-offering .done .box{background:#fff;border:1px solid var(--gold);padding:14px;text-align:left;margin:16px 0;font-size:15px;white-space:pre-wrap}
+#tk-offering .contact{text-align:center;margin-top:30px;font-size:15px}
+#tk-offering .contact .tel{font-size:22px;font-weight:700;color:var(--red)}
+#tk-offering .contact a{color:var(--red)}
+#tk-offering .foot{text-align:center;font-weight:700;margin-top:24px;font-size:14px}
+@media (max-width:560px){
+  #tk-offering .frame{margin:6px;padding:22px 14px 30px}
+  #tk-offering dl.spec div{grid-template-columns:1fr;gap:0}
+  #tk-offering table.info th{width:6em}
+  #tk-offering .banner{font-size:16.5px;letter-spacing:.02em;padding:12px 6px}
+  #tk-offering table.info.kinds,#tk-offering table.info.kinds tbody,#tk-offering table.info.kinds tr,#tk-offering table.info.kinds td{display:block;width:100%}
+  #tk-offering table.info.kinds tr:first-child{display:none}
+  #tk-offering table.info.kinds tr{border-bottom:2px solid var(--gold)}
+  #tk-offering table.info.kinds tr:last-child{border-bottom:0}
+  #tk-offering table.info.kinds td{border:0;padding:6px 12px}
+  #tk-offering table.info.kinds td:first-child{background:var(--red);color:var(--pale);padding:8px 12px}
+  #tk-offering table.info.kinds td:nth-child(3){color:var(--red);font-weight:700}
+  #tk-offering table.info.kinds td:nth-child(3)::before{content:"ご奉納金：";color:var(--ink);font-weight:400}
+}
+</style>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body style="margin:0;background:#efe6cc">
+
+<div id="tk-offering">
+<div class="frame">
+
+  <header class="hd">
+    <img class="logo" id="tk-logo" alt="髙嶺神社">
+    <h1>提灯奉納のお願い</h1>
+    <p class="sub">神社の夜を、皆様の光で彩りませんか。</p>
+  </header>
+
+  <figure class="photo" id="tk-photo"><img id="tk-photo-img" alt="提灯が灯る夜の髙嶺神社の参道"><figcaption>※ お祭り期間中の夜間提灯掲出イメージです。配置は変更することがあります。</figcaption></figure>
+
+  <div class="banner">提灯一基　金３万円で奉納を承ります</div>
+
+  <section class="greet">
+    <p>平素より髙嶺神社へ格別のご高配を賜り、誠にありがたく厚く御礼申し上げます。皆様の温かいお心添えにより、当神社は氏子・崇敬者の皆様とともに歩み続けることができております。</p>
+    <p>さて、毎年のお祭りで境内を彩ってまいりました提灯が、長年の使用により傷みが激しく進みました。そこで、氏子・崇敬者の皆様のお力添えをいただき、提灯を新しく調えたく存じます。</p>
+    <p>ご奉納いただいた提灯には、ご希望によりお名前（個人名・屋号・社名など）をお入れし、これからのお祭りの夜を照らします。何卒ご理解とご協力を賜りますようお願い申し上げます。</p>
+  </section>
+
+  <table class="info">
+    <tr><th>奉納品</th><td>お祭り用提灯（一基）　白地に黒文字「御神燈」・神紋入りの長提灯</td></tr>
+    <tr><th>奉納金額</th><td><span class="price">１張　金30,000円</span>　／　<span class="price">２張　金50,000円</span><br>３張以上は、ご相談ください。<br><span style="font-size:13px">（電気工事・掲示場の整備等を含む）</span></td></tr>
+    <tr><th>お礼</th><td>提灯へのお名前記入（ご希望の方）・神社よりお礼状を進呈</td></tr>
+    <tr><th>受付期限</th><td>令和9年（2027年）12月31日まで</td></tr>
+    <tr><th>お申込み</th><td>このページの<a href="#tk-form" style="color:var(--red);font-weight:700">お申込みフォーム</a>からお申込みいただけます。社務所でもお受けしております。</td></tr>
+  </table>
+
+  <h2 class="sec">１．提灯の仕様と掲出について</h2>
+  <dl class="spec">
+    <div><dt>お名前入れ</dt><dd>提灯に、ご希望のお名前（個人名・法人名・団体名）をお入れいたします。記入をご希望されない場合も奉納いただけます。</dd></div>
+    <div><dt>設置期間</dt><dd>例大祭などのお祭り期間中に、参道および境内へ掲出いたします。</dd></div>
+    <div><dt>掲出年数</dt><dd>ご奉納いただいた提灯は、最低10年間は掲出いたします。</dd></div>
+    <div><dt>奉納回数</dt><dd>毎年の更新料等はございません。なお、分割してお納めいただくことも可能です。ご希望の場合はお気軽にご相談ください。</dd></div>
+    <div><dt>保管・修理</dt><dd>提灯は神社にて大切に保管・管理し、期間中に破損等が生じた場合は、神社の負担により修理または交換いたします。</dd></div>
+  </dl>
+  <figure class="design" id="tk-design"><h3 class="figtitle">提灯のデザイン仕様</h3><img id="tk-design-img" alt="提灯のデザイン仕様（左側面・右側面・奉納名面）"><figcaption>※デザインや文字の配置は変更することがあります。</figcaption></figure>
+
+  <h2 class="sec">２．ご奉納の種類（法人・個人共通）</h2>
+  <table class="info kinds">
+    <tr><th>奉納区分</th><th>内容・掲出イメージ</th><th>ご奉納金</th></tr>
+    <tr><td>基本奉納（1張／1名様・1法人様）</td><td>参道や境内に掲げる提灯を1張ご奉納いただけます。奉納者名をお入れいたします。</td><td>１張　金３万円</td></tr>
+    <tr><td>複数張奉納（大口・企業様向け）</td><td>参道を横切るように提灯を複数張並べ、1文字ずつ連ねてひとつの法人名・団体名として掲出する特別な枠もご用意しております。</td><td>２張　金５万円<br>３張以上は、ご相談ください</td></tr>
+  </table>
+
+  <div class="notice"><b>【製作について】</b>提灯は1年間に製作できる数に限りがあるため、お申込みの順に製作いたします。そのため、お申込みから掲出までの期間が空いてしまう場合がございます。あらかじめご了承ください。</div>
+
+  <h2 class="sec" id="tk-form">３．お申込み・お問い合わせ</h2>
+
+  <div class="formwrap">
+    <form id="tk-f" novalidate autocomplete="on">
+      <h2>提灯奉納お申込み</h2>
+      <p class="lead"><span class="req" style="margin:0">必須</span> の項目をご入力ください。</p>
+
+      <div class="f" data-name="kind">
+        <span class="t">ご奉納者の区分<span class="req">必須</span></span>
+        <div class="choices">
+          <label><input type="radio" name="kind" value="個人" checked>個人</label>
+          <label><input type="radio" name="kind" value="法人・団体・屋号">法人・団体・屋号</label>
+        </div>
+      </div>
+
+      <div class="f" data-name="name">
+        <label class="t" for="f-name">ご奉納者氏名（法人・団体名）<span class="req">必須</span></label>
+        <input type="text" id="f-name" name="name" autocomplete="name" placeholder="例：髙嶺 太郎">
+        <div class="err">ご奉納者名をご入力ください。</div>
+      </div>
+
+      <div class="f" data-name="tel">
+        <label class="t" for="f-tel">電話番号<span class="req">必須</span></label>
+        <input type="tel" id="f-tel" name="tel" autocomplete="tel" inputmode="tel" placeholder="例：0791-00-0000">
+        <div class="err">電話番号をご入力ください。</div>
+      </div>
+
+      <div class="f" data-name="email">
+        <label class="t" for="f-email">メールアドレス<span class="opt">任意</span></label>
+        <input type="email" id="f-email" name="email" autocomplete="email" inputmode="email" placeholder="例：example@mail.com">
+        <p class="hint">受付のご連絡をメールでご希望の方はご入力ください。</p>
+        <div class="err">メールアドレスの形式をご確認ください。</div>
+      </div>
+
+      <div class="f" data-name="zip">
+        <label class="t" for="f-zip">郵便番号<span class="req">必須</span></label>
+        <input type="text" id="f-zip" name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="8" placeholder="例：678-1234" style="max-width:200px">
+        <p class="hint" id="tk-zip-hint">7桁を入力すると、下の住所が自動で入ります。</p>
+        <div class="err">郵便番号（7桁）をご入力ください。</div>
+      </div>
+
+      <div class="f" data-name="address">
+        <label class="t" for="f-address">ご住所<span class="req">必須</span></label>
+        <input type="text" id="f-address" name="address" autocomplete="street-address" placeholder="例：兵庫県赤穂郡上郡町山野里○○番地">
+        <p class="hint">お礼状の送付先となります。郵便番号から自動で入った住所に続けて、番地までをご記入ください。</p>
+        <div class="err">ご住所をご入力ください。</div>
+      </div>
+
+      <div class="f" data-name="building">
+        <label class="t" for="f-building">建物名等<span class="opt">任意</span></label>
+        <input type="text" id="f-building" name="building" autocomplete="address-line2" placeholder="例：○○マンション 101号室">
+        <p class="hint">マンション・アパート名、部屋番号、会社名・部署名など（ない場合は空欄で構いません）。</p>
+      </div>
+
+      <div class="f" data-name="lantern">
+        <label class="t" for="f-lantern">提灯の記入名<span class="opt">任意</span></label>
+        <input type="text" id="f-lantern" name="lantern" placeholder="例：髙嶺 太郎　／　○○商店　／　株式会社○○">
+        <p class="hint">提灯にお入れするお名前です。記入不要の場合は空欄のままお送りください。</p>
+      </div>
+
+      <div class="f" data-name="qty">
+        <span class="t">お申込み数<span class="req">必須</span></span>
+        <div class="choices">
+          <label><input type="radio" name="qtyopt" value="1" checked>１張（３万円）</label>
+          <label><input type="radio" name="qtyopt" value="2">２張（５万円）</label>
+          <label><input type="radio" name="qtyopt" value="many">３張以上（ご相談）</label>
+        </div>
+        <div class="split" id="tk-many">
+          <label class="t" for="f-many" style="font-weight:400">ご希望の張数（未定の場合は空欄で構いません）</label>
+          <div class="qty"><input type="number" id="f-many" name="many" min="3" max="999" inputmode="numeric"><span>張</span></div>
+          <p class="hint">３張以上は、金額や掲出方法（複数張を連ねての掲出など）を、お申込み後に神社よりご相談・ご案内いたします。</p>
+        </div>
+        <div class="total" id="tk-total-line">ご奉納金　合計 <b id="tk-total">30,000</b> 円</div>
+        <p class="hint">１張 30,000円／２張 50,000円（電気工事・掲示場の整備等を含む）</p>
+      </div>
+
+      <div class="f" data-name="pay">
+        <span class="t">納入方法<span class="req">必須</span></span>
+        <div class="choices">
+          <label><input type="radio" name="pay" value="一括" checked>一括</label>
+          <label><input type="radio" name="pay" value="分割">分割</label>
+        </div>
+        <div class="split" id="tk-split">
+          <label class="t" for="f-split" style="font-weight:400">分割回数（未定の場合は空欄で構いません）</label>
+          <div class="qty"><input type="number" id="f-split" name="split" min="2" max="60" inputmode="numeric"><span>回</span></div>
+          <p class="hint">分割のお支払い方法は、お申込み後に神社よりご相談・ご案内いたします。</p>
+        </div>
+      </div>
+
+      <div class="f" data-name="note">
+        <label class="t" for="f-note">ご連絡事項<span class="opt">任意</span></label>
+        <textarea id="f-note" name="note" placeholder="複数張を連ねての掲出（大口）をご希望の場合や、ご質問などがございましたらご記入ください。"></textarea>
+      </div>
+
+      <div class="hp" aria-hidden="true"><label>お問い合わせ確認用（空欄のまま）<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <div class="f" data-name="agree">
+        <label class="agree"><input type="checkbox" id="f-agree" name="agree">
+          <span>ご記入いただいた個人情報は、提灯奉納の受付・ご連絡・お礼状の送付の目的にのみ使用し、それ以外の目的では使用いたしません。また、製作はお申込みの順となり、掲出まで期間が空く場合があることを了承のうえ申し込みます。<span class="req">必須</span></span></label>
+        <div class="err">内容をご確認のうえ、チェックをお願いします。</div>
+      </div>
+
+      <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-language="ja" style="margin:4px 0 12px;text-align:center"></div>
+      <button type="submit" class="send" id="tk-send">この内容で申し込む</button>
+      <p class="hint" style="text-align:center;margin-top:10px">お申込み後、社務所より受付のご連絡（ご奉納金のお納め方法のご案内）をいたします。</p>
+    </form>
+
+    <div class="done" id="tk-done" role="status" aria-live="polite">
+      <h3 id="tk-done-title">お申込みありがとうございます</h3>
+      <p id="tk-done-msg">お申込みを受け付けました。社務所より改めてご連絡いたします。</p>
+      <div class="box" id="tk-done-box"></div>
+      <p style="font-size:14px">内容に誤りがある場合や、お急ぎの場合は社務所（<a href="tel:0791526464" style="color:var(--red)">0791-52-6464</a>）までお電話ください。</p>
+    </div>
+  </div>
+
+  <div class="contact">
+    <p style="margin:0">受付：髙嶺神社 社務所</p>
+    <p class="tel" style="margin:2px 0">電話 <a href="tel:0791526464" style="text-decoration:none">0791-52-6464</a></p>
+    <p style="margin:0">メール <a href="mailto:jinja@takaminejinja.jp">jinja@takaminejinja.jp</a></p>
+    <p style="margin:6px 0 0">お申込期限：令和9年（2027年）12月31日まで</p>
+  </div>
+  <p class="foot">皆様の温かいご支援・ご協力を心よりお待ち申し上げております。</p>
+
+</div>
+</div>
+
+<script>
+(function(){
+  /* ===== 設定（ここだけ変更してください） ===== */
+  var CONFIG = {
+    // 申込内容の送信先（Formspree・Google Apps Script・サイトのフォーム機能のURLなど）。
+    // 空のままの場合は、メールアプリが開いて jinja@takaminejinja.jp 宛ての申込メールが作成されます。
+    // 申込みは、このサイトの /api/chochin が Airtable の「提灯奉納」の表に記録する
+    endpoint: "/api/chochin",
+    mailTo: "jinja@takaminejinja.jp",
+    // 画像のURL（未設定なら非表示）。公式サイトにアップロードした画像のURLを入れてください。
+    images: { logo: "", photo: "/chochin2027/tk-photo.jpg", design: "/chochin2027/tk-design.jpg" }
+  };
+  /* ======================================== */
+
+  var root = document.getElementById("tk-offering");
+  function $(id){ return document.getElementById(id); }
+
+  // 画像
+  if (CONFIG.images.logo){ var l=$("tk-logo"); l.src=CONFIG.images.logo; l.style.display="block"; }
+  if (CONFIG.images.photo){ $("tk-photo-img").src=CONFIG.images.photo; $("tk-photo").style.display="block"; }
+  if (CONFIG.images.design){ $("tk-design-img").src=CONFIG.images.design; $("tk-design").style.display="block"; }
+
+  var form = $("tk-f");
+  function fmt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function qtyOpt(){ return form.querySelector("input[name=qtyopt]:checked").value; }
+  function priceOf(opt){ return opt==="1" ? 30000 : (opt==="2" ? 50000 : null); }
+  function updQty(){
+    var o = qtyOpt(), p = priceOf(o);
+    $("tk-many").className = "split" + (o==="many" ? " on" : "");
+    $("tk-total-line").innerHTML = (p!==null)
+      ? 'ご奉納金　合計 <b id="tk-total">' + fmt(p) + '</b> 円'
+      : 'ご奉納金　<b id="tk-total">ご相談</b>';
+  }
+  var qr = form.querySelectorAll("input[name=qtyopt]");
+  for (var k=0;k<qr.length;k++) qr[k].addEventListener("change", updQty);
+  updQty();
+
+  // 分割
+  var radios = form.querySelectorAll("input[name=pay]");
+  function updSplit(){
+    var v = form.querySelector("input[name=pay]:checked").value;
+    $("tk-split").className = "split" + (v==="分割" ? " on" : "");
+  }
+  for (var i=0;i<radios.length;i++) radios[i].addEventListener("change", updSplit);
+
+  // 郵便番号 → 住所の自動入力（祈祷の予約と同じ、このサイトの郵便番号のデータ /zip/頭3桁.json を使う）
+  var zip = form.elements["zip"], addr = form.elements["address"], lastAuto = "", zipReq = 0;
+  function half(str){ return str.replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-65248); }); }
+  zip.addEventListener("input", function(){
+    var d = half(zip.value).replace(/[^0-9]/g,"").slice(0,7);
+    zip.value = d.length>3 ? d.slice(0,3)+"-"+d.slice(3) : d;
+    if (d.length===7) lookup(d);
+  });
+  function lookup(d){
+    var hint = $("tk-zip-hint"), my = ++zipReq;
+    hint.textContent = "住所を検索しています…";
+    fetch("/zip/"+d.slice(0,3)+".json")
+      .then(function(r){ return r.ok ? r.json() : {}; })
+      .then(function(j){
+        if (my!==zipReq) return;
+        var list = j && j[d];
+        if (list && list.length){
+          var a = list[0];
+          if (addr.value.trim()==="" || addr.value===lastAuto){
+            addr.value = a; lastAuto = a;
+          } else if (addr.value.indexOf(a)!==0){
+            hint.textContent = "住所が入力済みのため、自動入力は行いませんでした（候補：" + a + "）。";
+            return;
+          }
+          hint.textContent = "住所を自動で入力しました。番地を続けてご記入ください。";
+          setBad("zip", false);
+          addr.focus(); var n = addr.value.length; try{ addr.setSelectionRange(n,n); }catch(e){}
+        } else {
+          hint.textContent = "該当する住所が見つかりませんでした。郵便番号をご確認ください。";
+        }
+      })
+      .catch(function(){
+        if (my!==zipReq) return;
+        hint.textContent = "住所を自動で取得できませんでした。お手数ですが住所を直接ご入力ください。";
+      });
+  }
+
+  function setBad(name, bad){
+    var el = form.querySelector('.f[data-name="'+name+'"]');
+    if (el) el.className = "f" + (bad ? " bad" : "");
+  }
+  function validate(){
+    var ok = true, first = null;
+    function chk(name, cond){ setBad(name, !cond); if(!cond){ ok=false; if(!first) first=name; } }
+    chk("name", form.elements["name"].value.trim().length>0);
+    chk("tel", form.elements["tel"].value.replace(/[^0-9０-９]/g,"").length>=9);
+    var em = form.elements["email"].value.trim();
+    chk("email", em==="" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em));
+    chk("zip", half(zip.value).replace(/[^0-9]/g,"").length===7);
+    chk("address", addr.value.trim().length>=5);
+    chk("agree", form.elements["agree"].checked);
+    if(!ok){ var t=form.querySelector('.f[data-name="'+first+'"]'); if(t) t.scrollIntoView({behavior:"smooth",block:"center"}); }
+    return ok;
+  }
+
+  function qtyText(d){
+    if (d.qtyopt==="1") return "1張（30,000円）";
+    if (d.qtyopt==="2") return "2張（50,000円）";
+    return "3張以上（金額はご相談）" + (d.many ? "　希望張数：" + d.many + "張" : "　希望張数：未定");
+  }
+  function buildText(d){
+    var lines = [
+      "【髙嶺神社 提灯奉納 お申込み】",
+      "",
+      "ご奉納者の区分：" + d.kind,
+      "ご奉納者氏名（法人・団体名）：" + d.name,
+      "電話番号：" + d.tel,
+      "メールアドレス：" + (d.email || "（未記入）"),
+      "ご住所：〒" + d.zip + " " + d.address,
+      "建物名等：" + (d.building || "（なし）"),
+      "提灯の記入名：" + (d.lantern || "（記入なし）"),
+      "お申込み数：" + qtyText(d),
+      "納入方法：" + d.pay + (d.pay==="分割" ? (d.split ? "（" + d.split + "回希望）" : "（回数は相談）") : ""),
+      "ご連絡事項：" + (d.note || "（なし）"),
+      "",
+      "※個人情報の取扱い、および製作はお申込み順となり掲出まで期間が空く場合があることに同意済み"
+    ];
+    return lines.join("\n");
+  }
+
+  function finish(title, msg, text){
+    $("tk-done-title").textContent = title;
+    $("tk-done-msg").textContent = msg;
+    $("tk-done-box").textContent = text;
+    form.style.display = "none";
+    $("tk-done").style.display = "block";
+    $("tk-done").scrollIntoView({behavior:"smooth",block:"center"});
+  }
+
+  form.addEventListener("submit", function(e){
+    e.preventDefault();
+    if (form.elements["website"].value) return; // スパム対策（ハニーポット）
+    if (!validate()) return;
+    var d = {
+      kind: form.querySelector("input[name=kind]:checked").value,
+      name: form.elements["name"].value.trim(), tel: form.elements["tel"].value.trim(), email: form.elements["email"].value.trim(),
+      zip: form.elements["zip"].value.trim(), building: form.elements["building"].value.trim(), address: form.elements["address"].value.trim(), lantern: form.elements["lantern"].value.trim(),
+      qtyopt: qtyOpt(), many: form.elements["many"].value, pay: form.querySelector("input[name=pay]:checked").value,
+      split: form.elements["split"].value, note: form.elements["note"].value.trim()
+    };
+    var text = buildText(d);
+    var btn = $("tk-send");
+
+    if (CONFIG.endpoint){
+      btn.disabled = true; btn.textContent = "送信中…";
+      fetch(CONFIG.endpoint, {
+        method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body: JSON.stringify({ data:d, website: form.elements["website"].value, turnstile: (form.querySelector("[name='cf-turnstile-response']")||{}).value || "" })
+      }).then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(j){
+          if(!r.ok || !j.ok) throw new Error(j.error || "");
+          finish("お申込みありがとうございます","お申込みを受け付けました（受付番号 " + j.no + "）。社務所より改めてご連絡いたします。", text);
+        });
+      }).catch(function(e){
+        btn.disabled = false; btn.textContent = "この内容で申し込む";
+        if (window.turnstile) window.turnstile.reset();
+        alert((e && e.message) || "送信に失敗しました。お手数ですが、社務所（0791-52-6464）へお電話いただくか、時間をおいて再度お試しください。");
+      });
+    } else {
+      var href = "mailto:" + CONFIG.mailTo + "?subject=" + encodeURIComponent("【提灯奉納】お申込み（" + d.name + "様）") + "&body=" + encodeURIComponent(text);
+      finish("メールの送信をお願いします",
+             "お使いのメールアプリが開きます。内容をご確認のうえ、そのまま送信してください（まだお申込みは完了していません）。メールアプリが開かない場合は、下の内容を jinja@takaminejinja.jp 宛てにお送りいただくか、お電話ください。", text);
+      window.location.href = href;
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -280,3 +280,24 @@ export async function receptionDays(env: AirtableEnv): Promise<ReceptionDay[]> {
     .filter((d): d is ReceptionDay => !!d.date && !!d.from && !!d.to && d.from < d.to)
     .sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from));
 }
+
+/**
+ * 予約の表以外の表に1行作る（提灯奉納など）。
+ * 表にない項目（UNKNOWN_FIELD_NAME）は、optional に入っていれば除いて作り直す（表の項目を後から足せるように）
+ */
+export async function createRow(env: AirtableEnv, table: string, fields: Record<string, unknown>, optional: string[] = []): Promise<AirtableRecord> {
+  const rest = { ...fields };
+  for (;;) {
+    try {
+      const data = (await call(env, tableUrl(env, table), {
+        method: 'POST',
+        body: JSON.stringify({ records: [{ fields: rest }], typecast: true }),
+      })) as { records: AirtableRecord[] };
+      return data.records[0];
+    } catch (e) {
+      const unknown = e instanceof AirtableError && e.type === 'UNKNOWN_FIELD_NAME' ? optional.find((f) => f in rest && e.message.includes(`"${f}"`)) : undefined;
+      if (!unknown) throw e;
+      delete rest[unknown];
+    }
+  }
+}
