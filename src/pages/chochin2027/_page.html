@@ -182,10 +182,10 @@
       </div>
 
       <div class="f" data-name="email">
-        <label class="t" for="f-email">メールアドレス<span class="opt">任意</span></label>
+        <label class="t" for="f-email">メールアドレス<span class="req">必須</span></label>
         <input type="email" id="f-email" name="email" autocomplete="email" inputmode="email" placeholder="例：example@mail.com">
-        <p class="hint">受付のご連絡をメールでご希望の方はご入力ください。</p>
-        <div class="err">メールアドレスの形式をご確認ください。</div>
+        <p class="hint">受付のご連絡などにお使いします。</p>
+        <div class="err">メールアドレスを正しくご入力ください。</div>
       </div>
 
       <div class="f" data-name="zip">
@@ -391,7 +391,7 @@
     chk("name", form.elements["name"].value.trim().length>0);
     chk("tel", form.elements["tel"].value.replace(/[^0-9０-９]/g,"").length>=9);
     var em = form.elements["email"].value.trim();
-    chk("email", em==="" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em));
+    chk("email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em));
     chk("zip", half(zip.value).replace(/[^0-9]/g,"").length===7);
     chk("address", addr.value.trim().length>=5);
     chk("lantern", naire()!=="希望する" || form.elements["lantern"].value.trim().length>0);
@@ -412,7 +412,7 @@
       "ご奉納者の区分：" + d.kind,
       "ご奉納者氏名（法人・団体名）：" + d.name,
       "電話番号：" + d.tel,
-      "メールアドレス：" + (d.email || "（未記入）"),
+      "メールアドレス：" + d.email,
       "ご住所：〒" + d.zip + " " + d.address,
       "建物名等：" + (d.building || "（なし）"),
       "提灯への名入れ：" + d.naire,

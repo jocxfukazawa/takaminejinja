@@ -93,7 +93,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   };
   if (!v.name) return fail('ご奉納者名をご入力ください。');
   if (digits(v.tel).length < 9) return fail('電話番号をご入力ください。');
-  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return fail('メールアドレスの形式をご確認ください。');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return fail('メールアドレスを正しくご入力ください。');
   if (v.zip.length !== 7) return fail('郵便番号（7桁）をご入力ください。');
   if (v.address.length < 5) return fail('ご住所をご入力ください。');
   if (v.naire === '希望する' && !v.lantern) return fail('提灯にお入れするお名前をご入力ください。');
@@ -110,7 +110,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     `ご奉納者の区分：${v.kind}`,
     `ご奉納者氏名（法人・団体名）：${v.name}`,
     `電話番号：${v.tel}`,
-    `メールアドレス：${v.email || '（未記入）'}`,
+    `メールアドレス：${v.email}`,
     `ご住所：〒${zip} ${v.address}`,
     `建物名等：${v.building || '（なし）'}`,
     `提灯への名入れ：${v.naire}`,
