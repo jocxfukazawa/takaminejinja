@@ -17,7 +17,8 @@ export const SHEET_CSS = `
 .sheet__title { position: absolute; left: 0; right: 0; top: 7mm; text-align: center; font-size: 7mm; font-weight: 700; letter-spacing: 3mm; }
 .sheet__title span { border-bottom: .4mm solid #111; padding: 0 1mm .5mm 4mm; }
 .sheet__title--child { letter-spacing: .8mm; font-size: 5.8mm; right: 14mm; }
-.sheet__no { position: absolute; right: 6mm; top: 9mm; font-size: 4.2mm; letter-spacing: .3mm; }
+/* 受付番号は、上のパンチ穴（2穴）と重ならないよう、表の枠のすぐ上に書く */
+.sheet__no { position: absolute; right: 6mm; top: 15.4mm; font-size: 4.2mm; line-height: 1; letter-spacing: .3mm; }
 .sheet__copy { position: absolute; left: 6mm; top: 6mm; width: 11mm; height: 11mm; border: .3mm solid #111; border-radius: 50%; text-align: center; font-size: 6mm; line-height: 10mm; }
 .sheet__shrine { position: absolute; left: 3.5mm; bottom: 12mm; writing-mode: vertical-rl; font-size: 5mm; font-weight: 700; letter-spacing: 4mm; }
 .sheet__table { position: absolute; left: 12mm; top: 20mm; width: 110mm; height: 156mm; border: .35mm solid #111; }
