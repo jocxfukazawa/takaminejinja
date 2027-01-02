@@ -134,14 +134,15 @@ export function sheetHtml(s, copy) {
   parts.push(cell(91, 30, 14, 126,
     (() => {
       // 住所と建物名が1列に収まるならつなげて書く。収まらなければ、建物名の途中で折り返さないよう改行して書く
-      const oneLine = [s.address.join('　')];
+      const address = s.address.map(addressText);
+      const oneLine = [address.join('　')];
       const a = fit(oneLine, 13, 118, 5.2, 1.15);
       const fitsOneColumn = [...oneLine[0]].length <= Math.floor(118 / Number(a));
-      const [size, lines] = fitsOneColumn || s.address.length < 2
+      const [size, lines] = fitsOneColumn || address.length < 2
         ? [a, oneLine]
-        : [fit(s.address, 13, 118, 5.2, 1.15), s.address];
+        : [fit(address, 13, 118, 5.2, 1.15), address];
       // 縦書きの列は欄の端に寄るので、外側の箱で左右の中央に置く（2行のときは2列のまとまりごと）
-      return `<div style="display:flex;justify-content:center;height:100%;padding:3mm .5mm;"><div class="v val" style="font-size:${size}mm;line-height:1.15;">${lines.map(esc).join('<br>')}</div></div>`;
+      return `<div style="display:flex;justify-content:center;height:100%;padding:3mm .5mm;"><div class="v val" style="font-size:${size}mm;line-height:1.15;">${lines.map(addressHtmlText).join('<br>')}</div></div>`;
     })()));
   // 氏名とふりがな（縦書きの列は欄の右に寄るので、外側の箱で左右の中央に置く）
   parts.push(cell(86, 30, 5, 80, `<div style="display:flex;justify-content:center;height:100%;padding:2mm 0;"><div class="v val" style="font-size:${fit([s.kana], 4.6, 76, 3.8, 1.1)}mm;line-height:1.1;">${esc(s.kana)}</div></div>`));
@@ -183,16 +184,44 @@ const dateText = (s) => {
 };
 /** 1列に収まる字の大きさ（数字は2桁で1字ぶん） */
 const dateSize = (s, height) => Math.min(3.6, height / (14 + (s.time ? 6 : 0)) - 0.3).toFixed(2);
+/**
+ * 住所の番地の書き方（縦書き）。地名と番地の間は1字空ける。
+ *   sideways：数字は横に寝たまま　upright：数字を1字ずつ縦に立てる　kanji：漢数字（一二三―四）
+ */
+const NUMBER_STYLE = () => 'upright'; // 案2（数字を立てる）に決定
+const KANJI_DIGITS = '〇一二三四五六七八九';
+const DASH = /[-－ー‐−―]/g;
+/** 番地の前に1字空け、漢数字にするときは数字を置き換える（字の大きさを決めるのにも使う） */
+const addressText = (line) => {
+  let t = String(line ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  // 最初の数字の前だけ（すでに空いていれば空けない）
+  t = t.replace(/^(\D*[^\s\d　])(\d)/, '$1　$2');
+  if (NUMBER_STYLE() === 'kanji') t = t.replace(/(\d)[-－ー‐−―](?=\d)/g, '$1―').replace(/\d/g, (d) => KANJI_DIGITS[d]);
+  return t;
+};
+/** 縦書きの番地の HTML（upright のときは数字を立て、つなぎの線を縦にする） */
+const addressHtmlText = (text) => {
+  const e = esc(text);
+  // 番地（123-4）の途中で折り返さない
+  if (NUMBER_STYLE() === 'sideways') return e.replace(/\d+(?:[-－ー‐−―]\d+)*/g, (m) => `<span style="white-space:nowrap;">${m}</span>`);
+  if (NUMBER_STYLE() !== 'upright') return e;
+  // 数字を1字ずつ立て、つなぎは縦の線（―）にする
+  return e.replace(/(\d)[-－ー‐−―](?=\d)/g, '$1―').replace(/\d/g, (d) => `<span style="text-orientation:upright;">${d}</span>`);
+};
 /** 住所のふりがな（縦書き1列。長いときは小さくする） */
-const kanaHtml = (kana, width, height, max = 3.6) =>
-  kana ? `<div style="display:flex;justify-content:center;height:100%;padding:2mm 0;"><div class="v val" style="font-size:${fit([kana], width, height - 4, max, 1.1)}mm;line-height:1.1;">${esc(kana)}</div></div>` : '';
+const kanaHtml = (kana, width, height, max = 3.6) => {
+  if (!kana) return '';
+  const t = addressText(kana);
+  return `<div style="display:flex;justify-content:center;height:100%;padding:2mm 0;"><div class="v val" style="font-size:${fit([t], width, height - 4, max, 1.1)}mm;line-height:1.1;">${addressHtmlText(t)}</div></div>`;
+};
 /** 住所：1列に収まればつなげて、収まらなければ建物名を2列目に */
-const addressHtml = (address, width, height) => {
+const addressHtml = (raw, width, height) => {
+  const address = raw.map(addressText);
   const oneLine = [address.join('　')];
   const a = fit(oneLine, width, height, 5.2, 1.15);
   const lines = [...oneLine[0]].length <= Math.floor(height / Number(a)) || address.length < 2 ? oneLine : address;
   const size = lines === oneLine ? a : fit(address, width, height, 5.2, 1.15);
-  return centered(lines.map(esc).join('<br>'), size, 'line-height:1.15;', '3mm .5mm');
+  return centered(lines.map(addressHtmlText).join('<br>'), size, 'line-height:1.15;', '3mm .5mm');
 };
 
 /**

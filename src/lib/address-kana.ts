@@ -33,28 +33,29 @@ export function addressKana(zip: string, address: string, data: ZipKanaFile | nu
     let kana = '';
     let score = 0;
     if (rest.startsWith(pref)) {
-      kana += prefKana;
+      kana += prefKana + '　';
       rest = rest.slice(pref.length);
       score += 1;
     }
     const short = withoutGun(city, cityKana);
     if (rest.startsWith(city)) {
-      kana += cityKana;
+      // 郡と町村の間も区切る（あこうぐん　かみごおりちょう）
+      kana += (withoutGun(city, cityKana) ? cityKana.replace(/ぐん/, 'ぐん　') : cityKana) + '　';
       rest = rest.slice(city.length);
     } else if (short && rest.startsWith(short[0])) {
-      kana += short[1];
+      kana += short[1] + '　';
       rest = rest.slice(short[0].length);
     } else continue; // 市区町村が合わない
     score += 2;
     if (town) {
       const r = rest.replace(/^大字/, '');
       if (r.startsWith(town)) {
-        kana += townKana;
+        kana += townKana + '　';
         rest = r.slice(town.length);
         score += 2;
       }
     }
-    if (!best || score > best.score) best = { score, kana: kana + rest };
+    if (!best || score > best.score) best = { score, kana: (kana + rest).trim() };
   }
   return best?.kana ?? '';
 }
