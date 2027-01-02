@@ -14,8 +14,57 @@ interface Props {
 }
 const { entry } = Astro.props;
 const related = events.filter((e) => e.slug !== entry.slug);
+
+// 検索エンジンやAIが読み取れる形（構造化データ）で、開催日時とよくあるご質問を載せる
+const site = Astro.site ?? new URL('https://www.takaminejinja.jp/');
+const pageUrl = new URL(`/event/${entry.slug}/`, site).href;
+const shrine = {
+  '@type': 'PlaceOfWorship',
+  name: '高嶺神社',
+  url: site.href,
+  telephone: '+81-791-52-6464',
+  address: {
+    '@type': 'PostalAddress',
+    postalCode: '678-1241',
+    addressRegion: '兵庫県',
+    addressLocality: '赤穂郡上郡町',
+    streetAddress: '山野里2745',
+    addressCountry: 'JP',
+  },
+};
+const jsonLd: object[] = [];
+if (entry.sessions?.length) {
+  for (const s of entry.sessions) {
+    jsonLd.push({
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: entry.title,
+      description: entry.description,
+      startDate: s.start,
+      endDate: s.end,
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: shrine,
+      organizer: { '@type': 'Organization', name: '高嶺神社', url: site.href },
+      image: entry.img ? [new URL(entry.img, site).href] : undefined,
+      url: pageUrl,
+    });
+  }
+}
+if (entry.faq?.length) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: entry.faq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  });
+}
 ---
 <Base title={entry.title} description={entry.description} ogImage={entry.img}>
+  {jsonLd.length > 0 && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   <Breadcrumb items={[{ label: '祭典・行事', href: '/event/' }, { label: entry.title }]} />
   <div class="l-contents l-inner">
     <article class="p-entry">
@@ -25,6 +74,19 @@ const related = events.filter((e) => e.slug !== entry.slug);
         {entry.img && <figure class="p-entry__img"><img src={entry.img} alt="" /></figure>}
       </header>
       <div class="p-entry__body" set:html={entry.html} />
+      {entry.faq && entry.faq.length > 0 && (
+        <section class="p-entry__body p-faq" id="faq">
+          <h2>よくあるご質問</h2>
+          <dl>
+            {entry.faq.map((f) => (
+              <div class="p-faq__item">
+                <dt>{f.q}</dt>
+                <dd>{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
     </article>
     <section class="p-related">
       <Headline>その他の祭典・行事</Headline>
