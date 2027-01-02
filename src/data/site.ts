@@ -66,6 +66,10 @@ export interface EventEntry extends Entry {
   listImg: string | null;
   dateText: string;
   schedule: Schedule;
+  /** 検索エンジン向けの開催日時（構造化データ Event に使う） */
+  sessions?: { start: string; end: string }[];
+  /** よくあるご質問（ページ下に表示し、構造化データ FAQPage にも使う） */
+  faq?: { q: string; a: string }[];
 }
 
 export interface BlogEntry extends Entry {
