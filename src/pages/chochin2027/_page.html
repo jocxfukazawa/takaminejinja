@@ -140,7 +140,7 @@
     <div><dt>お名前入れ</dt><dd>提灯に、ご希望のお名前（個人名・法人名・団体名）をお入れいたします。記入をご希望されない場合も奉納いただけます。</dd></div>
     <div><dt>設置期間</dt><dd>例大祭などのお祭り期間中に、参道および境内へ掲出いたします。</dd></div>
     <div><dt>掲出年数</dt><dd>ご奉納いただいた提灯は、最低10年間は掲出いたします。</dd></div>
-    <div><dt>奉納回数</dt><dd>毎年の更新料等はございません。なお、分割してお納めいただくことも可能です。ご希望の場合はお気軽にご相談ください。</dd></div>
+    <div><dt>奉納回数</dt><dd>毎年の更新料等はございません。なお、分割してお納めいただくことも可能です（1回あたり5,000円以上）。ご希望の場合はお気軽にご相談ください。</dd></div>
     <div><dt>保管・修理</dt><dd>提灯は神社にて大切に保管・管理し、期間中に破損等が生じた場合は、神社の負担により修理または交換いたします。</dd></div>
   </dl>
   <figure class="design" id="tk-design"><h3 class="figtitle">提灯のデザイン仕様</h3><img id="tk-design-img" alt="提灯のデザイン仕様（左側面・右側面・奉納名面）"><figcaption>※デザインや文字の配置は変更することがあります。</figcaption></figure>
@@ -248,7 +248,9 @@
         <div class="split" id="tk-split">
           <label class="t" for="f-split" style="font-weight:400">分割回数（未定の場合は空欄で構いません）</label>
           <div class="qty"><input type="number" id="f-split" name="split" min="2" max="60" inputmode="numeric"><span>回</span></div>
+          <p class="hint" id="tk-split-note">1回あたりのお納めは<b>5,000円以上</b>でお願いいたします（１張は6回まで、２張は10回まで）。</p>
           <p class="hint">分割のお支払い方法は、お申込み後に神社よりご相談・ご案内いたします。</p>
+          <div class="err" id="tk-split-err">1回あたり5,000円以上になるよう、分割回数をご確認ください。</div>
         </div>
       </div>
 
@@ -318,6 +320,7 @@
   function updQty(){
     var o = qtyOpt(), p = priceOf(o);
     $("tk-many").className = "split" + (o==="many" ? " on" : "");
+    var sp = document.getElementById("f-split"); if (sp) sp.max = p!==null ? String(p/5000) : "60";
     $("tk-total-line").innerHTML = (p!==null)
       ? 'ご奉納金　合計 <b id="tk-total">' + fmt(p) + '</b> 円'
       : 'ご奉納金　<b id="tk-total">ご相談</b>';
@@ -395,6 +398,9 @@
     chk("zip", half(zip.value).replace(/[^0-9]/g,"").length===7);
     chk("address", addr.value.trim().length>=5);
     chk("lantern", naire()!=="希望する" || form.elements["lantern"].value.trim().length>0);
+    // 分割は1回あたり5,000円以上（１張 6回まで・２張 10回まで。３張以上は金額がご相談なので確かめない）
+    var sp = Number(form.elements["split"].value), pr = priceOf(qtyOpt());
+    chk("pay", form.querySelector("input[name=pay]:checked").value!=="分割" || !sp || pr===null || sp <= pr/5000);
     chk("agree", form.elements["agree"].checked);
     if(!ok){ var t=form.querySelector('.f[data-name="'+first+'"]'); if(t) t.scrollIntoView({behavior:"smooth",block:"center"}); }
     return ok;
