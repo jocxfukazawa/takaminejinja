@@ -311,7 +311,8 @@ open -na "Google Chrome" --args --kiosk-printing --user-data-dir="$HOME/takamine
 
 ## 提灯奉納のお申込み（/chochin2027/）
 
-- ページは引き継ぎの単体 HTML（`src/pages/chochin2027/_page.html`）のまま。`index.astro` が Turnstile のサイトキーだけ差し込む。写真とデザイン図は `public/chochin2027/` の画像ファイル
+- ページの中身は引き継ぎの HTML（`src/pages/chochin2027/_page.html`）。`index.astro` がその <style>・本文・<script> を取り出して、サイトの枠（ヘッダー・メニュー・フッター）に入れて出す（Turnstile のサイトキーもここで差し込む）。写真とデザイン図は `public/chochin2027/` の画像ファイル
+- ページの下に「髙嶺神社 ホームページへ戻る」ボタン。受付の社務所名とメールアドレスの行は消した（電話番号と申込期限は残す）
 - 郵便番号からの住所の自動入力は、祈祷の予約と同じこのサイトの郵便番号のデータ（`/zip/頭3桁.json`）を使う（外部のサービスは使わない）
 - 申込みは `/api/chochin`（`functions/api/chochin.ts`）が、Turnstile で確かめてから Airtable の表に1行で記録し、受付番号（T0001 から）を画面に出す
 - 表は予約と同じ base に「提灯奉納」という名前で作る（別の名前にするときは環境変数 `AIRTABLE_CHOCHIN_TABLE`）。項目：

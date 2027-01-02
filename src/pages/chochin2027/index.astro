@@ -1,12 +1,36 @@
 ---
 /**
  * 提灯奉納のお願い・お申込み（/chochin2027/）。
- * ページの中身は引き継ぎの単体 HTML（_page.html）のまま。Turnstile のサイトキーだけ、ここで差し込む。
+ * 中身は引き継ぎの HTML（_page.html）のまま、サイトの枠（ヘッダー・メニュー・フッター）に入れて出す。
+ * _page.html の <style>・<div id="tk-offering">・<script> を取り出して使う（スタイルは #tk-offering の中だけに効く）。
+ * Turnstile のサイトキーだけ、ここで差し込む。
  * 申込みは /api/chochin（functions/api/chochin.ts）が Airtable の「提灯奉納」の表に記録する。
  */
+import Base from '../../layouts/Base.astro';
+import PageHeader from '../../components/PageHeader.astro';
 import page from './_page.html?raw';
 
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
-const html = page.replace('__TURNSTILE_SITE_KEY__', siteKey);
+// 説明のコメント（<!-- -->）の中にもタグの名前が書いてあるので、先に除く
+const html = page.replace(/<!--[\s\S]*?-->/g, '').replace('__TURNSTILE_SITE_KEY__', siteKey);
+const pick = (re: RegExp) => {
+  const m = html.match(re);
+  if (!m) throw new Error(`chochin2027: _page.html の中に ${re} が見つかりません`);
+  return m[0];
+};
+const style = pick(/<style>[\s\S]*?<\/style>/);
+const body = pick(/<div id="tk-offering">[\s\S]*?<\/div>\s*<\/div>\s*(?=<script>)/);
+const script = pick(/<script>\s*\(function\(\)\{[\s\S]*?<\/script>/);
+const description = (html.match(/<meta name="description" content="([^"]*)"/) ?? [])[1];
 ---
-<Fragment set:html={html} />
+<Base title="提灯奉納のお願い・お申込み" description={description}>
+  <Fragment slot="head">
+    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <Fragment set:html={style} />
+  </Fragment>
+  <PageHeader title="提灯奉納のお願い" crumbs={[{ label: '提灯奉納のお願い・お申込み' }]} />
+  <div class="l-contents l-inner p-page--chochin">
+    <Fragment set:html={body} />
+  </div>
+  <Fragment set:html={script} />
+</Base>
